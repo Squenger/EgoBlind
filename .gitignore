@@ -1,0 +1,10 @@
+*.mp4
+*.mkv
+*.avi
+*.pt
+*.npy
+cache/
+results/
+videos/
+.env
+__pycache__/

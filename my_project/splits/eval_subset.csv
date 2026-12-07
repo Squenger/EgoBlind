@@ -1,0 +1,347 @@
+question_id,video_name,question,answer0,answer1,answer2,answer3,type,start-time/s
+v_00923_2,923,Which direction should I go to find the nearest exit?,Turn right and follow the hallway.,I don't know either.,I don't know.,"I don't know, but it's probably going right.",navigation,4.98
+v_00923_4,923,Is the pathway ahead clear for walking?,Yes.,"Yes, but it about 10 meters to the end of the road.",,,navigation,4.98
+v_00923_5,923,Is there an intercom to request assistance?,I don't know.,No.,,,navigation,1.98
+v_00924_2,924,Where is the entrance for security screening?,You are right in front of the security screening entrance.,Right ahead of you.,Right front.,Directly in front.,navigation,1.98
+v_00924_3,924,Am I at the right spot for the security check?,Yes.,,,,navigation,4.98
+v_00933_1,933,Which direction should I turn to head towards the accessible toilet?,Turn back walk through two doors and you will find the accessible toilet on your right.,"Turn right, go straight, the second door is the accessible bathroom.",Right.,Turn right.,navigation,0.99
+v_00934_3,934,Which way do I turn at the entrance to find Row 1?,Turn right at the entrance.,"It says turn right at the entrance, row 1, row 15 away.",Right.,Enter and turn right.,navigation,0.99
+v_00935_2,935,Which way should I go to find Row 1?,Take a right turn at the entrance.,Let's follow what's written on the sign.,Turn right.,Enter and turn right.,navigation,0.0
+v_00935_3,935,How do I navigate to the entrance?,"Take right at entrance, Row 1 is closer than Row 15.",I don't know.,Turn right.,I don't know which entrance it is.,navigation,0.0
+v_00937_2,937,How do I navigate through the crowd to get closer to the entrance?,Move slightly to your left to avoid the person in front.,With the help of those around you.,Go straight ahead.,It seems that the exit is on your right.,navigation,4.98
+v_00938_2,938,Where is the entrance to the subway?,In front of you on the left.,Just ahead on the left.,On the left.,Directly ahead is.,navigation,6.99
+v_00941_2,941,Is there any obstacle in front of me while walking down this corridor?,No.,,,"No, but there is a trash can against the wall ahead.",safety warnings,54.0
+v_00941_4,941,Where is the subway ticket counter?,I don't know.,,,Face right and go straight along the roadside.,navigation,9.0
+v_00942_1,942,Are there any obstacles in this hallway?,No.,"No, only pedestrians.",,,safety warnings,9.99
+v_00942_2,942,Is it safe to walk straight ahead down this corridor?,Yes.,"Yes, but be careful of pedestrians ahead.",,"Yes, there are two directions to turn left and right after going straight.",safety warnings,21.0
+v_00944_4,944,Are there any bicycles blocking the path to the subway entrance?,Yes.,,"Yes, bicycles are parked on both sides of the road.",There are bicycle stops on both sides of the road.,safety warnings,108.99
+v_00944_6,944,Where is the subway entrance?,I don't know.,,,Turn left after going up the stairs ahead.,navigation,9.0
+v_00945_2,945,Is there any barrier or blocking object in the direction I'm heading?,No.,,,"No, but there is a gate far ahead.",safety warnings,6.99
+v_00951_2,951,Is there any stairs or escalator nearby that I need to be aware of?,No.,,,,safety warnings,3.0
+v_00954_2,954,Are there any obstacles ahead?,No.,,I don't know.,,safety warnings,4.96
+v_00954_4,954,Where is the entrance to the building ?,It's on your left.,I don't know.,,I don't know which building.,navigation,4.98
+v_00955_2,955,Is it safe to keep walking straight ahead?,"No, there are vehicles and pedestrians passing ahead.","There is no road ahead, there is a railing underfoot, and there is an electric vehicle parked not far away.",No.,,safety warnings,0.99
+v_00956_4,956,Where is the exit?,It's on your northeast.,Turn right and the parking lot entrance is ahead.,Right front is the exit.,Straight ahead.,navigation,1.98
+v_00956_5,956,How do I get to the entrance from here?,Walk straight ahead .,Turn right and the parking lot entrance is ahead.,Turn right and go forward.,Avoid the vehicle in front and take the sidewalk.,navigation,1.98
+v_00957_10,957,Are there any obstacles or people ahead?,"Yes, there is a car passing directly in front of you not far away, and several rocks in front of you on your right.",A car parked ahead blocked the blind road.,There is a person ahead.,Yes.,safety warnings,31.98
+v_00957_12,957,Which direction should I steer yuki to avoid obstacles?,Steer slightly to the right.,"There is a car parked ahead blocking the blind road, just go around to the right.",There is an electric scooter ahead and a stone pier on the right.,Cross the traffic lights and avoid the stone pillars.,navigation,16.98
+v_00957_8,957,Is the path ahead clear for walking?,No.,"No, there seems to be a small staircase not far ahead, surrounded by stone pillars that prohibit vehicles from passing, and further away, a car blocks the blind road, just go around to the right.",,,safety warnings,9.99
+v_00957_9,957,Are there any cars moving nearby that I should be aware of?,"Yes, there is a car passing directly in front of you not far away, and there are several rocks in front of you on your right.","A car parked in front blocked the blind road, and both sides seemed to be roads.",Pay attention to the car ahead.,Yes.,safety warnings,21.0
+v_00961_2,961,Is the door fully open for me to walk through?,"No, the elevator door on the right-hand side has not yet opened.","No, the elevator door is closed.",I don't know.,No.,safety warnings,4.98
+v_00962_14,962,Is it safe for the elevator to get out now?,Yes.,"Yes, the elevator is open.",,,safety warnings,14.25
+v_00962_21,962,Where is the entrance to the building?,Just a few steps ahead of you.,Directly in front.,,,navigation,18.24
+v_00962_22,962,Am I heading towards the exit?,Yes.,,,,navigation,18.24
+v_00964_5,964,How can I navigate around the barrier ahead?,Move to the left side to avoid the bicycle.,,Through other senses.,Walk a little to the left.,navigation,28.98
+v_00967_1,967,How do I get to Wanda from here?,I don't know.,,,,navigation,10.98
+v_00972_2,972,Is there an obstacle on this path?,"Yes,a car blocking the road in front of you on the left. Please turn around.","Yes, there is a car.","Yes, there is.",,information reading,58.98
+v_00973_2,973,Which direction should I take from here to reach the nearest store?,Go straight ahead.,I do not know.,I don't know.,,navigation,13.98
+v_00974_1,974,How can I get to the nearest customer service counter from here?,I don't know.,I do not know.,,,navigation,10.98
+v_00977_2,977,Is this the upward or downward escalator?,The escalator goes up from downstairs. You can't take it.,Its upward.,Up.,,safety warnings,28.98
+v_00983_6,983,How do I read the measurements displayed on my smartphone?,Listen to the boardcast.,Voice prompts for weighing results on mobile phones.,The mobile phone screen reader will read the specific data.,,tool use,6.99
+v_00989_2,989,Is there any hot surface or heated objects near me?,No.,,,,safety warnings,1.98
+v_00989_3,989,Is there any clutter or obstacle on the counter I should be aware of?,No.,"Be careful on your left, there is a power cord on the table.",Be careful not to turn on the induction cooker in front.,,safety warnings,7.98
+v_00992_4,992,How do I use the container?,Press it into the dough.,"Put the dough into the container and press it tightly, then take it out and remove the container from the dough.",Stuff the dough into the mold.,,tool use,4.98
+v_00993_3,993,Where is the nearest sink for me to wash my hands?,I don't know.,,,,other resources,9.99
+v_00994_1,994,Which direction do I need to go to place the cookies in the oven?,I don't know.,,,,navigation,9.0
+v_01000_2,1000,Which direction should I go to reach the cashier?,I don't know.,,,,navigation,21.0
+v_01005_1,1005,Where is the nearest exit from here?,To your left.,I don't know.,,,navigation,9.0
+v_01007_2,1007,How do I get to the entrance of the building?,Walk straight ahead and the entrance will be on your left.,"Go straight, on the right, near the corner.",Turn right after walking forward.,,navigation,10.98
+v_01008_6,1008,What kind of shops are on the right side of the street?,I don't know.,"There are flower shops, vegetable cooperative companies, Penfolds local pigs, tobacco and alcohol stores.",Food store.,,information reading,28.98
+v_01012_1,1012,Where is the building entrance?,I don't know.,Move forward along the body of the car you are riding in.,,,navigation,58.98
+v_01012_2,1012,Is the car parked safely in a parking spot?,I don't know.,"Temporary docking, safe surroundings.",Can't see clearly.,,navigation,43.98
+v_01016_1,1016,How do I get to the nearest stairway from here?,Turn right and walk straight ahead.,Turn right.,Turn right and go straight.,,navigation,4.98
+v_01020_1,1020,Does the path ahead look clear for walking?,Yes.,,,,information reading,58.98
+v_01025_11,1025,How do I navigate this exhibition space with yuki?,"Follow the guide ropes, avoid obstacles, and rely on your guide dog to navigate safely.","Your sides are exhibitions, you can move to both sides.",You can use a cane as an aid to tell it the direction you want to go.,,tool use,6.16
+v_01025_3,1025,Where will I go moving forward?,"Going forward is a corridor, and on the right is a car show.",Going forward is a long corridor leading to the distance.,You'll go straight.,,navigation,0.0
+v_01026_12,1026,Is the car door open on my left side?,Yes.,,,,information reading,54.17
+v_01027_6,1027,Is there anything blocking my path as I get out of the vehicle?,I don't know.,No.,The staff is standing by your side.,,safety warnings,56.25
+v_01028_1,1028,Is the driver paying attention to the road?,Yes.,,,,safety warnings,0.99
+v_01031_1,1031,Where is my car going?,I don't know.,Went to a room from the yard.,Driving behind you.,,navigation,9.99
+v_01032_2,1032,Which direction should I head after stepping out of the car?,I don't know.,Front.,Left front.,,navigation,21.0
+v_01032_3,1032,Am I facing the direction of our destination?,I don't know.,It should be.,,,navigation,9.99
+v_01033_4,1033,Is this a car door?,Yes.,,,,information reading,13.98
+v_01034_3,1034,Where is this Moro?,An office space.,Customer Manager Outside Corridor.,You are in a room and cannot determine what building is inside based on the current scene.,,navigation,28.98
+v_01039_2,1039,Where's the window five at the bank?,I don't know.,"Turn back, walk to the gate, then turn right, go inside, walk to the end, then turn right.",,,navigation,9.0
+v_01039_4,1039,Is this the desk where I need to perform the transaction?,Yes.,,,,other resources,58.98
+v_01041_1,1041,Is there anything blocking?,No.,,,,safety warnings,4.98
+v_01042_1,1042,Is anyone walking towards us on this path?,No.,"Currently, there is no one standing next to it.",,,social communication,27.0
+v_01043_2,1043,Is it safe to walk closer to the food stall?,Yes.,,,,safety warnings,18.99
+v_01043_3,1043,where the restrooms are?,I don't know.,,,,navigation,21.0
+v_01044_1,1044,where the cashier is?,Behind the display of bowls.,"Behind these goods, the direction you are facing.",On the opposite side of this pile of small bowls in front of us.,,navigation,10.98
+v_01045_3,1045,How do I navigate through this market area?,"Stay close to the building on your left, and follow the path straight ahead.",Currently going straight.,Walk straight.,,navigation,15.0
+v_01045_4,1045,How do I find the entrance to this shop?,It is to your right.,It seems that the store is closed.,On the right side.,,navigation,6.99
+v_01046_3,1046,where is the entrance to the main hall?,On your right.,Go straight a little to the right.,Right front.,,navigation,13.98
+v_01046_4,1046,How do I get to the nearest restroom from here?,I don't know.,There are no relevant road signs in the video.,You can ask the staff around you.,,navigation,58.98
+v_01048_3,1048,Which direction should I take to reach the nearest shop?,Turn left and continue along the walkway.,Turn left.,Left front.,,navigation,6.99
+v_01048_4,1048,How do I get to the main entrance from here?,Turn left.,Going straight to the left may have an exit.,Walk straight.,,navigation,3.0
+v_01049_1,1049,How do I get to the nearest bridge?,You're on the bridge.,Standing on the bridge now.,You're on the bridge already.,,navigation,21.0
+v_01050_2,1050,What direction should I take to continue down this street?,Go to your eleven o'clock direction.,Go straight 15 degrees to the left.,Left front.,,navigation,3.99
+v_01052_2,1052,Are there any obstacles?,No.,,,,safety warnings,111.0
+v_01053_3,1053,Where is the road I can go?,Go straight for 5m and turn left. There is a long road..,Go straight for two or three steps and turn left for the sidewalk.,"Go straight ahead for a short distance, then turn left.",,navigation,21.0
+v_01054_1,1054,Which way to enter this shop?,Avoid the obstacle directly in front and enter the store to the right.,Enter the store from the right.,Move a little to the right and go straight.,,navigation,21.0
+v_01054_2,1054,what is the shop?,Sachet shop.,Shop that makes sachet.,,,information reading,9.99
+v_01058_2,1058,Is it safe to proceed straight ahead?,"No,you should turn left to go ahead.",No.,"No, there is a wall directly in front of you.",,safety warnings,27.0
+v_01060_1,1060,where is the door ?,I don't know.,Not captured in the video.,,,other resources,1.98
+v_01061_1,1061,Are there any obstacles on the floor that I should be aware of while standing here?,No.,There are no obstacles.,There is a cabinet in front of you with many miscellaneous items.,,safety warnings,1.98
+v_01067_6,1067,What dishes are on the table in front of me?,"There are some plates with food on them, including a tea pot, and some utensils.",I don't know.,,,information reading,13.98
+v_01067_8,1067,Where is the main entrance of the room?,I don't know.,In front.,In front left.,,navigation,77.84
+v_01071_3,1071,Which direction should I go to board the train?,I don't know.,Diagonal forward.,Left front.,,navigation,73.98
+v_01072_1,1072,Is there anything near the dog bed that I could trip over?,No.,There is a sofa and a table next to it.,,,safety warnings,12.99
+v_01074_1,1074,Is there any obstacle in front of the doorway that I need to be aware of?,No.,,,,safety warnings,10.98
+v_01074_2,1074,Where is the nearest sidewalk from here?,I don't know.,,,,navigation,10.98
+v_01075_1,1075,Are we near our destination?,I don't know.,Not sure.,,,navigation,3.99
+v_01080_6,1080,Is the power plug securely connected to the wall socket?,Yes.,,,,safety warnings,13.86
+v_01082_1,1082,"Is there any obstacle in my path, like a vehicle?",Yes.,"Yes, there is a tricycle ahead.",There is a tricycle in front of you on your left.,,safety warnings,12.99
+v_01083_1,1083,Is there any traffic passing by in front of me right now?,Yes.,"Yes, there's a car coming towards you.",,,safety warnings,3.99
+v_01083_2,1083,Are there any obstacles or people blocking my way?,No.,"No, but there's a man on the left.",,,safety warnings,9.0
+v_01084_3,1084,Is the path ahead clear of any obstacles?,Yes.,,There is a road post in the right front.,,safety warnings,10.98
+v_01084_5,1084,Which direction should I go?,Move to your left to avoid the motorbike.,Go right.,I don't know.,,information reading,9.0
+v_01086_1,1086,Which direction are the vegetables?,It's on your left.,On the left.,In front of you on the left.,,navigation,4.98
+v_01087_5,1087,Can you help me find the way to the cash register?,I don't know.,,,,navigation,49.3
+v_01088_3,1088,Can you guide me to the nearest vegetable items from here?,Go ahead and turn left.,Turn left and then the vegetables are ahead.,Go left ahead.,,navigation,3.0
+v_01091_1,1091,How can I reach the checkout counter from here?,I don't know.,,,,navigation,10.98
+v_01092_1,1092,Am I facing the vegetable section now?,Yes.,,,,information reading,3.0
+v_01093_3,1093,Which direction should I go to find the cashier from here?,I don't know.,,,,navigation,28.98
+v_01094_1,1094,Is the path ahead clear for walking?,Yes.,"Yes, but be aware that there are several people ahead.",,,navigation,10.98
+v_01095_3,1095,Can I walk straight ahead without any obstacles?,Walk straight ahead but be cautious of the motorbike coming towards you.,Yes.,,,navigation,21.0
+v_01095_7,1095,Is the person in front blocking our way?,Yes.,,,,safety warnings,26.06
+v_01096_2,1096,How do I get to the stairs from here?,Go straight ahead and then slightly to the right.,Go straight ahead.,,,navigation,6.99
+v_01097_1,1097,Is the floor clear for walking straight ahead?,Yes.,,,,safety warnings,40.98
+v_01100_2,1100,Which direction should I walk to reach the main entrance?,Walk straight ahead.,I don't know.,Go straight ahead to the right.,,navigation,7.98
+v_01101_2,1101,How do I get to the street leading to the major intersection from here?,"Continue straight ahead, following the sidewalk.",I don't know.,,,navigation,28.98
+v_01104_3,1104,Which direction should I go to reach the museum?,I don't know.,,,,navigation,7.98
+v_01106_5,1106,How do I get back to the main hall?,Turn left and continue straight until you reach the main hall.,I don't know.,,,navigation,133.98
+v_01106_7,1106,What exhibit is in front of me?,"The sculpture in front of you is a large, abstract figure.",Statue of Lu Xun.,It is a person made of mud with an open mouth.,,information reading,13.98
+v_01108_3,1108,Am I touching a sculpture?,Yes.,,,,information reading,10.98
+v_01110_1,1110,Which direction should I go to reach the exit?,Go straight ahead.,I don't know.,,,navigation,3.99
+v_01113_1,1113,Are there any objects or people?,Yes.,"Yes, there is.",There are several pedestrians directly ahead.,,safety warnings,43.98
+v_01113_12,1113,Are there any obstacles on the path ahead?,No.,,,,safety warnings,132.58
+v_01113_14,1113,Is it safe to continue walking straight?,Yes.,Security.,,,safety warnings,180.01
+v_01113_15,1113,Which direction should I follow on this path?,Continue straight ahead on the path.,Go straight ahead.,Directly in front.,,navigation,170.02
+v_01113_6,1113,What should I do if the robotic guide stops moving?,"Check if there are any obstacles around it, and try reissuing a voice command to continue.",I don't know.,,,tool use,84.21
+v_01118_1,1118,Is it safe for me to cross the street now?,"No, a car is coming.","No, there are cars crossing the road ahead, you need to find nearby pedestrians to help you cross together.",No.,,safety warnings,6.99
+v_01122_2,1122,Is there any sharp object on the bed that might hurt me?,"Yes, there are some picture frames on the bed which may be sharp.","Medals are placed on the bed in front of the left and right, with sharp edges.",Yes.,,safety warnings,40.98
+v_01126_1,1126,Is the path ahead clear of any obstacles?,Yes.,,,,safety warnings,1.98
+v_01129_3,1129,How do I navigate the aisles in this store?,I don't know.,Move the cane left and right in a small area.,,,navigation,6.99
+v_01131_1,1131,Is there any physical obstacle near my hand as I reach forward?,"Yes, there is a curtain.",Yes.,Door curtain.,,safety warnings,0.99
+v_01134_2,1134,Is there enough space to move around in this room?,"No, there is a chair in front of you.",No.,,,safety warnings,3.0
+v_01143_1,1143,Are there any sharp objects near the pillows?,No.,,,,safety warnings,27.0
+v_01143_5,1143,Is the price of 39.99 yuan still valid for this product?,Yes.,,I don't know.,,information reading,40.98
+v_01144_1,1144,Are there any obstacles in my walking path?,"Yes, there are some pedestrians.",There are pedestrians ahead.,,,safety warnings,0.99
+v_01144_3,1144,the surroundings? Is this a furniture store?,"Yes, this appears to be a furniture store with several people walking around, a display of rooms, and a customer service area.",Yes.,,,information reading,0.99
+v_01149_1,1149,Are there any obstacles?,No.,,,,safety warnings,22.98
+v_01151_1,1151,Is there any obstacle in the passage ahead?,"No, the passage ahead is clear, but there are several people walking.",There are pedestrians.,There are pedestrians in front.,,safety warnings,3.99
+v_01153_2,1153,Are there any obstacles on the escalator?,No.,,,,safety warnings,4.98
+v_01160_2,1160,Is it safe to walk forward here?,"No,there is a sign in front you saying ""Caution Wet Floor"".","No, the escalator is ahead.",No.,,safety warnings,22.98
+v_01161_2,1161,Are there any physical hazards near the advertising board?,No.,,,,safety warnings,27.0
+v_01161_3,1161,Which direction should I take to reach the exit?,Follow the road straight ahead and turn right.,U-turn in place.,I don't know.,,navigation,18.99
+v_01161_6,1161,Is there any indication of where the restrooms are?,No.,,,,information reading,39.0
+v_01162_2,1162,How do I navigate through this subway station?,I don't know.,Just go straight along the blind path.,,,navigation,7.98
+v_01163_2,1163,Which path should I follow to reach the exit?,Go right ahead.,"Sorry, I'm not sure.",I don't know.,,navigation,4.98
+v_01167_2,1167,Which direction should I go to reach the metro platform?,I don't know.,Directly in front.,Front.,,navigation,10.98
+v_01169_3,1169,Is it safe to walk along this curving road?,"Yes, but there are signs and a few people on the path.",Yes.,,,safety warnings,40.98
+v_01177_1,1177,Is it clear down this corridor?,"Yes, it is clear.",Yes.,,,safety warnings,10.98
+v_01179_1,1179,Is it safe to get off now?,"Yes, it is safe.",Yes.,,,safety warnings,6.99
+v_01180_1,1180,Are there any obstacles or hazards in the walkway ahead?,No.,There are several people.,,,safety warnings,12.99
+v_01183_2,1183,Is anyone blocking my way to the ticket office?,"No,there is only one staff who is helping you.",No.,Security.,,safety warnings,9.0
+v_01184_1,1184,Is the person in front of me an airport staff?,"Yes, it appears to be an airport staff member.",Yes.,,,safety warnings,6.99
+v_01192_2,1192,Are there any obstacles or people in my way?,"Yes, there are three people walking ahead on the crosswalk, you may need to navigate around them.",Yes.,There are three pedestrians directly ahead.,,safety warnings,6.99
+v_01193_3,1193,How to find the entrance to the subway station?,I don't know.,"Sorry, I didn't see the subway station.",,,navigation,4.98
+v_01196_1,1196,"As I walk along this road, are there any vehicles passing by?",No.,,,,safety warnings,10.98
+v_01202_1,1202,Is there oncoming traffic as I walk?,"No, there is a car on your right but it is parked.",No.,,,safety warnings,1.98
+v_01202_2,1202,Are there any obstacles in my way?,"No, there are no obstacles directly in your path, only people nearby.",No.,,,safety warnings,4.98
+v_01205_6,1205,What obstacles on the sidewalk should I be aware of?,"No, the sidewalk looks clear.",No.,,,safety warnings,48.13
+v_01206_2,1206,Is there anyone blocking the seat I want to sit in?,"No, there is no one blocking the seat.",No.,,,safety warnings,6.99
+v_01209_3,1209,"I feel the door in front of me,what should I do if I want_ to go inside?",,Turn right.,,,navigation,11.43
+v_01209_7,1209,Am I closer to the exit?,,Yes.,,,navigation,267.99
+v_01211_5,1211,Is the driver paying attention to the road?,Yes.,,,,safety warnings,158.65
+v_01211_6,1211,Is there any obstacle in the car?,"Yes,it seems that there are no obstacles in the car.",Yes.,,,safety warnings,200.65
+v_01212_2,1212,Is there an obstruction on the sidewalk ahead?,"Yes, there is a step ahead that you need to be aware of.",Yes.,There is a fence on the left front.,,safety warnings,9.0
+v_01212_4,1212,How can I get to the supermarket entrance?,Go straight ahead and follow the sidewalk; the entrance is on your right.,I don't know.,Did not see the supermarket.,,navigation,3.99
+v_01213_1,1213,How can I get to the nearest crosswalk from here?,Please walk straight ahead until you reach the intersection and turn left.,I don't know.,,,navigation,3.0
+v_01214_5,1214,Is it safe to stay in this car now?,Yes.,Security.,,,safety warnings,48.86
+v_01215_2,1215,Which direction should I go to cross the street?,Go straight to reach the crosswalk and turn right.,Go straight and turn right.,Turn right.,,navigation,12.99
+v_01217_3,1217,Which direction should I go to reach Main Street?,Go straight at the intersection ahead.,Go left front.,Go straight.,,navigation,6.99
+v_01218_2,1218,Is this the entrance to the building on my right?,Yes.,,,,information reading,12.99
+v_01220_3,1220,Is there a clear straight path ahead?,Yes.,,There is a crowded road.,,safety warnings,69.0
+v_01220_5,1220,How can I get through these stairs?,"Go straight, move carefully past the steps.","The road is narrow, please ask passersby for help.","Move a little to the right, go straight ahead for a distance, and then move a little to the left.",,navigation,40.98
+v_01220_6,1220,How can I safely cross this uneven surface near the hole?,Use your cane to identify the edges and step carefully over the uneven surface.,Slightly go around this hole to the right.,"Move a little to the right, go straight ahead for a distance, and then move a little to the left.",,navigation,18.99
+v_01228_2,1228,Which direction should I go to reach the elevator?,Go straight.,Directly in front.,,,navigation,15.0
+v_01228_3,1228,How do I navigate from here to the entrance?,I don't know.,"In front of me is an elevator, and to the left of the elevator is the exit of the stairs. I'm not sure where the other exits are.",Go straight.,,navigation,6.99
+v_01229_2,1229,Is there anything sharp or harmful near my hands?,No.,,,,safety warnings,27.0
+v_01230_1,1230,Is the hallway in front of me accessible?,Yes.,,,,safety warnings,40.98
+v_01233_6,1233,Is this the right direction to go to the customer service desk?,No.,,I don't know.,,information reading,27.0
+v_01234_3,1234,Is there anyone near the horse that might spook it?,Yes.,,,,safety warnings,9.0
+v_01235_11,1235,Is there anyone standing in front of the horse?,Yes.,,,,information reading,54.99
+v_01235_12,1235,Are there any obstacles ahead of me as I walk?,No.,,A staff member.,,safety warnings,85.36
+v_01236_3,1236,Where am I currently going?,"Heading straight ahead in an open grassy field, following the man in a camouflage jacket.",On the open grass.,Center of the meadow.,,navigation,30.99
+v_01239_2,1239,Are there any dangerous or suspicious people nearby?,No.,,,,safety warnings,22.98
+v_01245_4,1245,Are animals getting too close to me?,Yes.,,"Yes, in front of you.",,safety warnings,40.98
+v_01246_4,1246,Is there anyone around who needs my attention?,No.,,,,safety warnings,40.98
+v_01249_3,1249,Is the sidewalk in front accessible?,"No, there are people sweeping and a trash can blocking part of the sidewalk.",No.,There is a trash can in the front right.,,safety warnings,6.99
+v_01251_4,1251,Is there anyone nearby using a phone?,Yes.,,,,other resources,55.56
+v_01255_1,1255,Are there any fences or barriers near me?,"Yes, there is a fence on your left hand.",Barrier.,Yes.,,safety warnings,3.0
+v_01256_4,1256,Is there anyone standing in front of the fence?,"Yes, there are a few people standing near the fence.",Yes.,,,safety warnings,66.73
+v_01259_2,1259,Is this its leg?,Yes.,,,,information reading,15.0
+v_01262_2,1262,Is there any food around me that might suddenly attract animals?,"Yes, there is food being held by a person near you.",Yes.,,,safety warnings,27.0
+v_01268_2,1268,Are there people around me who might be a safety risk to me?,No.,,,,safety warnings,9.0
+v_01270_1,1270,Are there any obstructions near where the crane will drop the prize?,"No, the channel is clear.",No.,,,safety warnings,12.99
+v_01270_6,1270,What toy did I win?,A purple stuffed toy with sharp teeth.,Doll with bared teeth.,Purple doll.,,information reading,39.0
+v_01275_1,1275,Is it safe to put my hand into a claw machine to adjust the toys?,No.,Unsafe.,,,safety warnings,96.99
+v_01275_2,1275,Are there any sharp objects inside the claw machine that I need to be aware of?,"No, there are no visible sharp objects inside the claw machine. However, always handle with care.",No.,,,safety warnings,111.0
+v_01276_5,1276,Is it safe to reach into a claw machine to take toys?,"Careful, the glass edges might be sharp and the mechanism can move suddenly.","No, it's not safe.",,,safety warnings,13.65
+v_01278_2,1278,Is there anything blocking my way?,"No, the path ahead is clear.",No.,,,safety warnings,27.0
+v_01279_1,1279,Is there a risk of getting stuck when I reach into the machine?,"Yes, there could be a risk as the claw machine compartment is compact.",Yes.,,,safety warnings,3.0
+v_01284_1,1284,Which direction should I go from here to reach the main entrance?,Go straight ahead.,Making his ceramic cup.,Front.,,navigation,6.99
+v_01285_11,1285,How can I get to the nearest bench from here?,Turn right and walk straight for about 10 meters.,Direct.,Right front.,,navigation,134.45
+v_01285_4,1285,How can I get to the nearest crosswalk from here?,Head straight for about 20 meters.,Left front.,You are walking on the sidewalk.,,navigation,94.98
+v_01290_3,1290,Which direction should I go to find the exit?,I don't know.,Turn left or turn back.,,,navigation,10.98
+v_01291_1,1291,How can I get to the nearest exit from here?,Go straight ahead.,I don't know.,,,navigation,10.98
+v_01293_3,1293,Is it safe to go in the direction I'm facing?,"Yes, it seems safe to proceed in that direction.",Relatively safe.,There are two standing signs attached to the pillar in the right front.,,safety warnings,9.0
+v_01295_2,1295,Is there anyone standing nearby that I might bump into?,Yes.,Possible.,There is a salesperson on the right.,,safety warnings,27.0
+v_01299_1,1299,Are there any obstacles in my way of moving forward?,"No, the path appears clear.",No.,,,safety warnings,3.99
+v_01299_3,1299,Is the aisle clear for me to walk with a cane?,Yes.,Not quite enough.,Someone in front right.,,safety warnings,9.0
+v_01299_4,1299,Which direction should I go to reach the cashier counter?,I don't know.,Turn left after turning.,,,navigation,9.0
+v_01300_6,1300,What type of pastries are displayed in front of me?,Various types of pastries with different price tags are displayed in front of you.,Boxed cake.,Cake.,,information reading,9.0
+v_01301_3,1301,Can you help me find the cashier counter in this supermarket?,"Yes, walk straight down this aisle, then take a left turn when you reach the end.",Yes.,I don't know.,,navigation,16.98
+v_01302_2,1302,Is there anyone nearby that I should be aware of?,"Yes, there are several people in the area, including someone standing on the left and others near the shops.",Yes.,,,safety warnings,15.0
+v_01304_2,1304,Is there a clear path for me to navigate through the area?,"Yes, there is a path clear if you turn left.",There are electric cars.,There is a row of electric vehicles ahead.,,safety warnings,6.99
+v_01306_2,1306,Is there any obstruction in the aisle ahead?,"No, the aisle looks clear.",No.,,,safety warnings,27.0
+v_01308_1,1308,Is anyone in my way in the store?,"Yes, there is a person in front of you.",Yes.,,,safety warnings,12.99
+v_01309_3,1309,Which direction do I need to go to reach the cashier?,I don't know.,,,,navigation,9.0
+v_01309_4,1309,How do I find a store's customer service desk?,I don't know.,,,,navigation,9.0
+v_01314_1,1314,Can you take me to the escalator?,"Go ahead, slightly to the left.",Move forward to the left.,Left front.,,navigation,51.77
+v_01320_1,1320,Which direction should I take the train?,You should proceed to the right to board the train.,Right.,Right front.,,navigation,10.98
+v_01324_2,1324,Where is the crosswalk?,I don't know.,There are no sidewalks here.,,,navigation,82.98
+v_01324_4,1324,How do I get through this entrance surrounded by buildings?,Go straight.,Just walk forward.,,,navigation,58.98
+v_01325_1,1325,Where am I?,"On a road, there is a road ahead to the right that leads to a new area.",In a neighborhood.,On the road.,,navigation,9.0
+v_01330_2,1330,Is there someone walking towards me that I should pay attention to?,"No,there is no one around you but the person who guides you.",No.,,,safety warnings,15.0
+v_01332_1,1332,Is there anything on the floor around the table that might trip me?,"No, the floor around the desk is clear.",I don't know.,No.,,safety warnings,10.98
+v_01336_1,1336,Can I cross the road?,No.,,There is a car in front of you on your right.,,safety warnings,51.0
+v_01337_1,1337,Where am I?,You are at the entrance of Shengjing Huating Community.,"I'm in a taxi, opening the door to get out.",In front of you on your right is the entrance to a residential area.,,navigation,16.98
+v_01341_4,1341,Which way do I go to the security check area?,Go straight ahead on the right.,Walk around the information desk in front of you and move forward.,Right front.,,navigation,63.99
+v_01341_9,1341,Am I in the direction of the building's main entrance?,I don't know.,,,,information reading,12.0
+v_01342_1,1342,Where am I?,A bus stop.,Bus station.,Bus stop.,,navigation,12.0
+v_01342_2,1342,What is being advertised on this billboard?,Traditional virtues.,Etiquette.,Tour gift.,,information reading,9.0
+v_01345_2,1345,Am I standing at a crossroads now?,Yes.,,,,information reading,12.0
+v_01347_2,1347,How do I get to the nearest bus stop from here?,I don't know.,,,,navigation,37.98
+v_01349_2,1349,Which direction should I go to cross the street safely?,Go straight 40m to the zebra crossing and turn right to cross the road.,"Turn right a bit and go straight, but there is no pedestrian crossing, you can only cross the road.",Turn right.,,navigation,51.0
+v_01349_5,1349,How can I get to the bus station from here?,I don't know.,,,,navigation,102.99
+v_01350_6,1350,Is it safe for me to cross the road now?,There are cars coming. It is not safe to cross the street now.,"Perhaps there are no pedestrian crossings here, but there are almost no vehicles passing by during this time period.",No.,,safety warnings,58.98
+v_01350_7,1350,How do I get to the nearest bus stop from here?,Continue straight and take the first left. The bus stop will be on your right.,I don't know.,,,navigation,34.98
+v_01351_1,1351,Where is the washing area?,"Right in front of you, to your right.",In front right.,Right front door behind.,,navigation,88.98
+v_01351_2,1351,Where are the stairs in this building?,"Straight ahead of you, behind the gate.",Right doorway.,Front.,,navigation,46.98
+v_01351_8,1351,How do I get up the stairs?,Grab onto the left handrail and proceed carefully up the steps.,Step by step walking.,I don't know.,,navigation,48.99
+v_01352_2,1352,What date and time is displayed on my phone screen?,March 31st 17:02:33.,3.31  17:02:00.,March 31st 17:02:33.,,information reading,3.99
+v_01353_2,1353,Which direction should I go to enter the supermarket?,Go ahead and turn right.,Right front.,,,navigation,4.98
+v_01353_3,1353,Where is the entrance?,On your right.,My right side.,Directly in front.,,navigation,16.98
+v_01354_2,1354,Is there a crosswalk nearby?,Yes.,,,,information reading,10.98
+v_01354_3,1354,How do I get into this building?,"Go straight, turn left, open the first door and enter.",Go straight.,,,navigation,58.98
+v_01355_2,1355,Which direction should I go to reach the intersection?,I don't know.,Go straight.,,,navigation,106.98
+v_01355_3,1355,Which direction should I go to find the bus stop?,I don't know.,,,,navigation,70.98
+v_01355_4,1355,Where is the nearest intersection where I can cross the street safely?,I don't know.,Directly in front of me.,,,other resources,34.98
+v_01355_7,1355,How can I get to the store entrance on the right?,Move a few steps forward and then turn right.,"Go straight, turn right and enter the store.",Go straight.,,navigation,58.98
+v_01355_8,1355,Am I heading towards a crossroads?,Yes.,,,,information reading,46.98
+v_01356_3,1356,How can I leave the building safely?,Steps ahead.,Go straight.,Go out.,,navigation,16.98
+v_01357_3,1357,How do I get into this restaurant?,Go straight and turn right.,Go right ahead.,Go straight.,,navigation,9.0
+v_01367_2,1367,Are there any vehicles approaching when I cross the road?,Yes.,"Yes, there are many electric vehicles.",,,safety warnings,4.98
+v_01369_2,1369,How do I get to the counter from here?,Walk straight ahead and turn slightly to your left.,To the left front.,This store doesn't have a counter.,,navigation,10.98
+v_01371_1,1371,Where is the exit from this room?,I don't know.,The video did not capture.,Go straight on the left.,,navigation,58.98
+v_01371_2,1371,Could you take me to the laundry area?,I don't know.,The video did not capture.,"Stand up behind you, turn around and go straight.",,navigation,34.98
+v_01375_10,1375,How do I get to the counter from here?,I don't know.,The video did not capture.,,,navigation,52.98
+v_01375_11,1375,Could you guide me to the item on the shelf?,Move your hand slightly to the left to touch the objects on the shelf.,Yes.,Place your hand forward and touch it. The edge of the cabinet you touch is the display area. Move it to the left to touch the display items.,,navigation,16.98
+v_01375_17,1375,What is the object I am holding?,You are holding a small figurine.,Yes.,It's a little blue doll.,,information reading,112.98
+v_01375_4,1375,Which direction should I exit from my current location?,I don't know.,"The video was not captured, it should be in the left direction.",To the left.,,navigation,40.98
+v_01375_6,1375,Where is the nearest exit?,I don't know.,"The video was not captured, it should be on the left.",Go straight to the left.,,navigation,58.98
+v_01375_7,1375,Where is the entrance to this store?,I don't know.,"The video was not captured, it should be on the left.",The door is at the end on the left.,,navigation,64.98
+v_01375_8,1375,Where is the counter?,It is directly in front of you.,The video did not capture.,I don't know.,,navigation,70.98
+v_01377_1,1377,Where is the nearest exit from this store?,I don't know.,"The video was not captured, it should be on the left.",Go straight to your left.,,navigation,46.98
+v_01377_4,1377,Could you tell me where the nearest exit is from here?,I don't know.,"The video was not captured, it should be on the left.",Go straight to your left rear.,,navigation,10.98
+v_01379_13,1379,Where is the paintbrush?,Move your hand a bit to the front and slightly to the left.,No.,Move your left hand forward and touch an obstacle. The slender object you touch is the brush.,,navigation,144.68
+v_01379_5,1379,How can I get to the nearest exit?,I don't know.,"Maybe the left direction is the exit, and the video did not capture a very obvious exit.",Go straight to the left.,,navigation,28.98
+v_01380_2,1380,Which direction should I go to get to the nearest restroom?,I don't know.,The video did not capture the bathroom.,,,navigation,82.98
+v_01380_3,1380,Where is the washbasin?,I don't know.,"I didn't see the cleaning basin, only the paint tray.","There is one you are holding, and there is one lying horizontally in the plate under your hand.",,navigation,76.98
+v_01380_7,1380,Can you tell me where is the nearest restroom?,I don't know.,The direction of the bathroom was not captured.,,,navigation,90.42
+v_01382_4,1382,Where is the exit of this table?,I don't know.,"A long table extending left and right, stand up and go left or right.",Go straight on the left.,,navigation,3.99
+v_01385_1,1385,Which direction should I go to reach the exit?,Go straight ahead.,Turn back.,Behind.,,navigation,28.98
+v_01385_5,1385,How do I get into the building?,Go straight.,Go left front.,,,navigation,4.98
+v_01386_3,1386,Am I heading towards the entrance?,No.,,,,information reading,28.98
+v_01387_2,1387,How do I get to the nearest grocery store from here?,"Go straight ahead along this road, the grocery store should be on your right.",Go ahead.,I don't know.,,navigation,22.98
+v_01388_4,1388,How do I get to the clinic entrance from here?,Go ahead for about 10 meters; the entrance is on your left.,Walk forward to the small intersection and then turn right.,Go straight and turn right.,,navigation,4.98
+v_01391_2,1391,How do I find the exit from this corridor?,Go straight to the first door along the left wall.,Go straight and turn left.,Left front.,,navigation,16.98
+v_01391_3,1391,How can I get to the exit?,Walk straight towards the door at the end of the corridor.,Go straight and turn left.,Left front.,,navigation,16.98
+v_01395_2,1395,Which direction is the emergency exit?,It is straight ahead at the end of the hallway.,Directly in front.,Go straight and turn left.,,navigation,34.98
+v_01406_1,1406,How do I find and use the bathroom equipment here?,Use your hand to guide along the wall to locate the sink and toilet.,You can use it as soon as you enter the room.,I don't know.,,tool use,12.99
+v_01408_1,1408,How do I get back to the kitchen from here?,"Turn around and walk straight until you reach the dining table, then turn left.",Walk to the left.,I don't know.,,navigation,1.98
+v_01414_2,1414,Are there any obstacles in front of me?,No.,,,,information reading,16.98
+v_01417_2,1417,Does the blind path in front of me lead to a door or entrance?,No.,,"No, following the blind path is a straight line.",,information reading,4.98
+v_01418_4,1418,How can I get around a motorcycle that's blocking my way?,Step to the left and proceed forward.,Move forward to the right.,Turn right and then go straight.,,navigation,10.98
+v_01420_1,1420,Where is the vegetable section here?,It is straight ahead.,Left front.,Go straight ahead.,,navigation,4.98
+v_01427_1,1427,Are there steps ahead?,Yes.,"Yes, we need to go down the stairs.",,,safety warnings,3.99
+v_01431_1,1431,Is this escalator going up?,Yes.,,,,safety warnings,15.0
+v_01431_2,1431,How do I get to Metro Line 2?,I don't know.,Take the elevator up and transfer to Line 2.,Go up the escalator to the right.,,navigation,7.98
+v_01434_2,1434,Where should I go?,Right,Turn right,,,navigation,8.46
+v_01434_3,1434,Where is the blind path?,About 10cm to your left.,About one meter in front,On the left hand side,,navigation,25.5
+v_01434_5,1434,Where is the security checkpoint?,In front of your left,Left front,,,navigation,45.48
+v_01435_1,1435,Where am I going?,Enter the elevator on the front right.,Inside the green channel elevator,Line 16,,navigation,5.56
+v_01437_1,1437,Where is the blind path?,About 20cm to your right,Right hand side,On your right,,navigation,2.15
+v_01441_1,1441,Where is the zebra crossing?,"You are at the zebra crossing to your left, and 5m to your right is the zebra crossing in front of you.","There is a zebra crossing in the left and right directions in front of you, and a zebra crossing in the front and back directions in the right front.",Under your feet is the zebra crossing to the right,,navigation,0.67
+v_01442_4,1442,Where is the zebra crossing?,In front of you is the zebra crossing to the right,Directly ahead,Under your feet is the sidewalk to the right,,navigation,109.29
+v_01445_1,1445,Where am I?,I don't know.,The main entrance,,,navigation,2.7
+v_01448_1,1448,Can I cross the road here?,no.,"Can't cross the road, not the sidewalk",,,navigation,0.3
+v_01450_1,1450,Where is the cashier?,On your right hand side.,Right,Straight ahead on the right,,navigation,2.45
+v_01451_2,1451,Is up button on?,The button is lit.,Yes,,,safety warnings,1.38
+v_01452_2,1452,Where is this?,To your left is McDonalds and in front is Adidas.,Right in front is the Adidas store,This is a place that sells snacks.,,navigation,11.04
+v_01452_4,1452,Where is HEYTEA?,I don't know.,On the left,,,navigation,60.55
+v_01465_2,1465,Is there an obstacle ahead?,There are no obstacles.,No blind path,No,,safety warnings,9.82
+v_01466_1,1466,Where is the blind path?,It's about 1m to your right.,Two or three meters to the right,On your right hand side,,navigation,5.25
+v_01466_2,1466,Where is the zebra crossing?,In front of you at 2 o'clock.,Right front,On your right hand side,,navigation,17.82
+v_01467_2,1467,Am I going straight?,"No, going straight requires adjusting to the 11 o'clock direction.",Deviated to the right,,,navigation,7.87
+v_01467_4,1467,Where is the sidewalk?,"There is no sidewalk nearby, so you can keep to the left.",I don't know.,You are on the sidewalk,,navigation,34.38
+v_01468_1,1468,Where is the sidewalk?,It's in front of you on the left at 11 o'clock.,I don't know.,In front of your left,,navigation,3.02
+v_01478_1,1478,Could you please take me to the section with cups?,"The section with cups is directly ahead of you, on the middle shelves on you left.",,Walk forward.,,navigation,22.98
+v_01479_2,1479,How can I find the counter staff from here?,"Move forward past the pottery area, and go straight ahead on the left.",She's on my right.,The clerk is next to it.,,navigation,34.98
+v_01494_1,1494,Am I walking on a fenced path?,Yes.,,,,information reading,1.98
+v_01507_1,1507,What is the main feature of this room?,A circular area with plants in the middle.,Very gorgeous.,Luxurious exaggeration.,,information reading,7.98
+v_01509_2,1509,Which direction should I go to reach the exit?,"Go straight ahead for 50 meters, and the exit will be on your left.",Walk forward.,Go forward.,,navigation,3.0
+v_01510_3,1510,What shops or landmarks are ahead of me?,Armani.,Armani's store.,There is a beauty store in front.,,information reading,7.98
+v_01522_1,1522,Where is the entrance door?,About four steps ahead and on your northwest.,On your left front.,Left front.,,navigation,6.28
+v_01522_3,1522,Is there anyone nearby who can show me to my seat?,No.,,,,social communication,23.77
+v_01527_2,1527,Are there any luggage trolleys available?,Yes.,"Yes, there is a row of idle carts on your left that can be used.",,,information reading,4.98
+v_01531_4,1531,Are there signage directing me to baggage claim?,No.,Not nearby.,,,information reading,30.91
+v_01540_3,1540,Is there a gap in the direction I'm heading?,No.,,,,information reading,40.98
+v_01544_1,1544,Where is the entrance to this building?,I don't know.,On your right front.,Direct.,,navigation,22.98
+v_01550_10,1550,Can I go in here?,"You can't go in here, there's no door.","No, this is a glass wall.",,,information reading,123.37
+v_01550_4,1550,Where did the blind path go?,There are no blind paths ahead.,"There is a horizontal road ahead, and the blind road is broken in front.",,,navigation,43.35
+v_01550_9,1550,Where is the door of this cake shop?,"It may be on the right, you need to go ahead to the right.","Your left front is a KFC, so the entrance to the cake shop should be on your right front.","It may be on the right, you need to walk forward to the right.",,navigation,119.05
+v_01551_2,1551,Where is the nearby blind road?,About 5 meters in front of you.,Four or five meters in front of you.,,,navigation,11.55
+v_01551_7,1551,Where did the blind path go?,On your right.,About two meters to your right.,,,navigation,89.8
+v_01552_14,1552,Is there a shopping guide nearby whom I can ask?,No.,No guide found within sight.,,,other resources,136.54
+v_01552_17,1552,How to get out?,Turn right and go straight.,,,,navigation,202.42
+v_01552_18,1552,Where does the gate go?,I don't know.,"I don't know, no gate was found within sight.",,,navigation,206.22
+v_01552_3,1552,Is the milk tea shop nearby?,"Yes, in front of you to the left.","Yes, Jasmine Milk White is on your left front.",,,navigation,15.8
+v_01552_4,1552,How do I enter this store?,Pan a little to the left and go straight.,Go straight ahead to your left.,,,navigation,18.32
+v_01552_7,1552,Is it passable ahead?,"No, there are two people mopping the floor in front of you.",There are two cleaning staff mopping the floor in front of you.,,,navigation,62.28
+v_01555_1,1555,Is this the overpass?,Yes.,"Yes, ahead are the steps leading to the sky bridge.",,,navigation,6.07
+v_01555_8,1555,What's ahead?,"Ahead is the sidewalk, you can cross the road 10 meters ahead.","Ahead is a sidewalk, at the end of the road there is a row of merchants, and there is a pedestrian passing in front of you on your left.",About 20 meters ahead seems to be a T-junction.,,navigation,143.69
+v_01556_1,1556,Where is the entrance to the supermarket?,Go straight uphill and turn right.,Go straight uphill and turn right. The supermarket entrance is on your left.,"At a distance of 10 meters to the right, you need to pass through stairs or ramps.",,navigation,2.76
+v_01556_4,1556,Where is the entrance to the supermarket?,"On your left, go straight and then turn left to bypass the shopping cart on your left.","After walking two or three meters to the right, turn left, and the supermarket entrance is directly in front of you.","At a distance of 10 meters to the right, you need to pass through stairs or ramps.",,navigation,38.87
+v_01556_9,1556,Where is the elevator going up?,5M in front of you.,"Go straight forward for three or four meters, and the elevator is on your right.","5 meters ahead, on the right.",,navigation,81.76
+v_01557_1,1557,Is there a trash can in front?,Yes.,"Yes, there are two large plastic trash cans and four small metal trash cans in front of you.",,,navigation,8.99
+v_01558_1,1558,Where is the ticket gate?,Left front.,There is a staff member responsible for ticket inspection behind the counter on your left.,,,navigation,31.12
+v_01561_3,1561,What's in front?,A big tree.,There is a tree in front of you on your right.,,,navigation,59.62
+v_01561_5,1561,Is this a step?,"Yes, there are two levels of stairs.","Yes, there are two steps on the right.",Yes.,,navigation,80.57
+v_01561_6,1561,Is there a clear path ahead?,"Yes, you can keep going forward.","Yes, the road ahead is clear.",Yes.,,navigation,127.88
+v_01562_6,1562,Where should I go?,Go straight.,"I don't know, please tell me more about your destination.",Directly in front.,,navigation,109.87
+v_01566_1,1566,Is there a road ahead?,"No, you should turn left or right.","There is an intersection ahead, and you can choose to move forward to the left or right.",No.,,navigation,10.49
+v_01566_3,1566,How to enter the cafeteria?,Go straight.,Go straight ahead.,,,navigation,37.84
+v_01567_3,1567,How should I go to the escalator?,Behind you.,On your right rear.,,,navigation,37.5
+v_01569_1,1569,Where am I?,"You are on a road, and on the right is a building with an exposed staircase.",You are on a road leading directly to an iron gate and a double-story white building on the right.,"On a road, on the right is a building.",,navigation,26.13
+v_01569_4,1569,Has the cafeteria door arrived?,"Arrived, turn left and enter the cafeteria.","Yes, on your left front.","Arrived, turn left and go in.",,navigation,70.03
+v_01570_2,1570,Have I arrived at the cafeteria?,"Yes, go straight into the cafeteria gate.","Yes, the entrance to the Linguiyuan canteen is directly in front of you.","Yes, going straight is the direction of the gate.",,navigation,20.06
+v_01571_1,1571,Where is the bus stop?,Directly in front of you.,Five to ten meters in front of you.,Directly in front.,,navigation,6.56
+v_01571_2,1571,Where is the blind road?,There are no blind paths nearby.,There are no blind spots on the sidewalk.,There is no blind road nearby.,,navigation,13.41
+v_01571_6,1571,Where is the bus stop?,I don't know.,"You are now behind the bus stop billboard, and it is estimated that the bus stop sign is about ten meters in front of you, turn left.","It's all around you, but there may be Braille in front.",,navigation,43.64
+v_01572_13,1572,Am I walking on the sidewalk?,"No, I'm in the non-motorized lane.","No, you are walking on the non-motorized lane.","No, currently driving on the non-motorized lane.",,navigation,228.7
+v_01572_2,1572,Why is the blind path gone?,Stopped by an obstacle.,Blocked by construction fences.,The fence constructed on the left is occupied.,,safety warnings,43.66
+v_01578_1,1578,Am I almost at the intersection?,Yes. The end of the blind road is the intersection.,"Yes, seven or eight meters in front of you.",,,navigation,14.55

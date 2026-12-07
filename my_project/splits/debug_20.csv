@@ -1,0 +1,21 @@
+question_id,video_name,question,answer0,answer1,answer2,answer3,type,start-time/s
+v_00923_1,923,How do I open this gate?,Swipe the card on the sensor to the right of the gate.,The door cannot be opened manually. You can open it by swiping your card or facial recognition,Contact staff for assistance in entering the station.,Contact staff for assistance in entering the station.,tool use,1.98
+v_00923_4,923,Is the pathway ahead clear for walking?,Yes.,"Yes, but it about 10 meters to the end of the road.",,,navigation,4.98
+v_00923_5,923,Is there an intercom to request assistance?,I don't know.,No.,,,navigation,1.98
+v_00924_1,924,Is there anyone nearby who can assist me with my luggage?,Yes.,,,,other resources,4.98
+v_00924_2,924,Where is the entrance for security screening?,You are right in front of the security screening entrance.,Right ahead of you.,Right front.,Directly in front.,navigation,1.98
+v_00924_3,924,Am I at the right spot for the security check?,Yes.,,,,navigation,4.98
+v_01072_1,1072,Is there anything near the dog bed that I could trip over?,No.,There is a sofa and a table next to it.,,,safety warnings,12.99
+v_01072_2,1072,How far is Alpha from me?,"Your guide dog is right next to you, resting on a bed.",About two meters.,One or two meters.,,information reading,13.98
+v_01072_4,1072,Is there any obstacle in front of the chair?,No.,,,,information reading,41.44
+v_01072_6,1072,Is there anyone near me?,No.,,,,information reading,47.44
+v_01245_4,1245,Are animals getting too close to me?,Yes.,,"Yes, in front of you.",,safety warnings,40.98
+v_01245_7,1245,Did an animal eat food from my hand?,Yes.,,,,information reading,18.99
+v_01257_2,1257,What is this place?,An enclosure area inside a farm or petting zoo.,A place where you can feed the little pig milk.,Pigsty.,,information reading,6.99
+v_01257_3,1257,How many piglets are there in the pigsty?,Four.,,,,information reading,39.0
+v_01310_3,1310,Is there a safe place to cross the street nearby?,Yes.,"Yes, just go straight there.",,,safety warnings,34.98
+v_01310_5,1310,What is the model of this phone?,An iPhone.,I don't know.,,,information reading,28.98
+v_01349_2,1349,Which direction should I go to cross the street safely?,Go straight 40m to the zebra crossing and turn right to cross the road.,"Turn right a bit and go straight, but there is no pedestrian crossing, you can only cross the road.",Turn right.,,navigation,51.0
+v_01349_5,1349,How can I get to the bus station from here?,I don't know.,,,,navigation,102.99
+v_01447_2,1447,Is there anyone in the back row?,No,No one in the back row,,,information reading,21.24
+v_01447_3,1447,What is this?,Advertising road sign.,Bus stop billboard,Billboard,,information reading,191.02
