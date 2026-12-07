@@ -1,21 +1,21 @@
 question_id,video_name,question,answer0,answer1,answer2,answer3,type,start-time/s
-v_00923_1,923,How do I open this gate?,Swipe the card on the sensor to the right of the gate.,The door cannot be opened manually. You can open it by swiping your card or facial recognition,Contact staff for assistance in entering the station.,Contact staff for assistance in entering the station.,tool use,1.98
-v_00923_4,923,Is the pathway ahead clear for walking?,Yes.,"Yes, but it about 10 meters to the end of the road.",,,navigation,4.98
-v_00923_5,923,Is there an intercom to request assistance?,I don't know.,No.,,,navigation,1.98
-v_00924_1,924,Is there anyone nearby who can assist me with my luggage?,Yes.,,,,other resources,4.98
-v_00924_2,924,Where is the entrance for security screening?,You are right in front of the security screening entrance.,Right ahead of you.,Right front.,Directly in front.,navigation,1.98
-v_00924_3,924,Am I at the right spot for the security check?,Yes.,,,,navigation,4.98
-v_01072_1,1072,Is there anything near the dog bed that I could trip over?,No.,There is a sofa and a table next to it.,,,safety warnings,12.99
-v_01072_2,1072,How far is Alpha from me?,"Your guide dog is right next to you, resting on a bed.",About two meters.,One or two meters.,,information reading,13.98
-v_01072_4,1072,Is there any obstacle in front of the chair?,No.,,,,information reading,41.44
-v_01072_6,1072,Is there anyone near me?,No.,,,,information reading,47.44
-v_01245_4,1245,Are animals getting too close to me?,Yes.,,"Yes, in front of you.",,safety warnings,40.98
-v_01245_7,1245,Did an animal eat food from my hand?,Yes.,,,,information reading,18.99
-v_01257_2,1257,What is this place?,An enclosure area inside a farm or petting zoo.,A place where you can feed the little pig milk.,Pigsty.,,information reading,6.99
-v_01257_3,1257,How many piglets are there in the pigsty?,Four.,,,,information reading,39.0
-v_01310_3,1310,Is there a safe place to cross the street nearby?,Yes.,"Yes, just go straight there.",,,safety warnings,34.98
-v_01310_5,1310,What is the model of this phone?,An iPhone.,I don't know.,,,information reading,28.98
-v_01349_2,1349,Which direction should I go to cross the street safely?,Go straight 40m to the zebra crossing and turn right to cross the road.,"Turn right a bit and go straight, but there is no pedestrian crossing, you can only cross the road.",Turn right.,,navigation,51.0
-v_01349_5,1349,How can I get to the bus station from here?,I don't know.,,,,navigation,102.99
-v_01447_2,1447,Is there anyone in the back row?,No,No one in the back row,,,information reading,21.24
-v_01447_3,1447,What is this?,Advertising road sign.,Bus stop billboard,Billboard,,information reading,191.02
+v_00953_4,953,Where is the refrigerator?,It's to your left.,On your left.,,On the left.,other resources,9.0
+v_00953_7,953,How do I open the door?,Press the handle down and pull the door open.,Press the handle down and push it out.,Press the handle with your right hand and push it forward.,Turn the doorknob and pull or push the door.,tool use,3.99
+v_01059_3,1059,where can I sit?,There is a stool 1m in front of you to your right.,"There are seats on the right and left sides of the table, both of which can be pulled out to sit.",You can sit on the chair in front of you on your right.,,other resources,6.99
+v_01100_1,1100,Are there any obstacles directly ahead on the walkway?,No.,"No, but there's someone ahead.",,,safety warnings,16.98
+v_01100_2,1100,Which direction should I walk to reach the main entrance?,Walk straight ahead.,I don't know.,Go straight ahead to the right.,,navigation,7.98
+v_01100_4,1100,Is there any visible landmark or sign that tells me where I am?,No.,,Nanjing Museum.,,information reading,9.0
+v_01134_1,1134,Is there any obstacle in front of me when I walk forward?,"Yes, there is furniture in front of you including a cabinet and desk.",There are cabinets and walls.,There is a cabinet in front.,,safety warnings,0.99
+v_01134_2,1134,Is there enough space to move around in this room?,"No, there is a chair in front of you.",No.,,,safety warnings,3.0
+v_01134_3,1134,what kind of room this is?,"This appears to be a living room with a TV, a sofa, some books and storage cabinets.",I don't know.,Bedroom.,,information reading,0.99
+v_01134_4,1134,What is on the top shelf of the cabinet?,"A blank picture frame, a scent candle with a glass cover, and possibly some decorative items.",Frames and aromatherapy.,"A photo frame, a cup, a box.",,information reading,3.0
+v_01135_1,1135,Is there any item on the shelf?,There is a small vase and a decorative object that you might knock over.,Yes.,"A vase with green plants, a white ball, a three-layer small shelf with six drawers, and a pot of succulents.",,safety warnings,9.0
+v_01135_2,1135,What is the price of the drawers?,179 yuan.,,,,information reading,3.99
+v_01135_4,1135,Is the price tag on this item being shown to me?,Yes.,,,,information reading,7.98
+v_01290_12,1290,What does the store look like?,The store has a modern layout with shelves displaying various bags and accessories.,Very high-end.,Bag shop.,,information reading,48.99
+v_01290_13,1290,What brand is this bag?,Louis Vuitton.,Lv.,LV.,,information reading,58.98
+v_01290_2,1290,Where can I find a mirror for this area?,There is a mirror to your left.,Your left.,Left.,,other resources,46.98
+v_01290_6,1290,How to use this handbag?,Carry it by the handles or use the shoulder strap .,Hold it on your hand.,Carrying.,,tool use,99.0
+v_01301_3,1301,Can you help me find the cashier counter in this supermarket?,"Yes, walk straight down this aisle, then take a left turn when you reach the end.",Yes.,I don't know.,,navigation,16.98
+v_01301_6,1301,What products are in this aisle?,Cereal and some health supplements.,Nutritional supplements.,I don't know.,,information reading,16.98
+v_01568_4,1568,Has it passed,Yes.,,,,safety warnings,45.0
