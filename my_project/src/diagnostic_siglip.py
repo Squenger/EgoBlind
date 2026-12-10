@@ -16,7 +16,15 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-_CAUSAL_EPS = 1e-6
+from my_project.src.samplers import (
+    CAUSAL_EPS as _CAUSAL_EPS,
+    compute_confidence,
+    select_hybrid,
+    select_oxford_topk,
+    select_topk_spaced,
+    select_uniform,
+)
+
 CATEGORIES = [
     "information reading",
     "safety warnings",
@@ -74,73 +82,6 @@ def extract_nontrivial_answers(row: pd.Series, ans_cols: list[str]) -> list[str]
             seen.add(norm)
             out.append(text)
     return out
-
-
-def select_uniform(ts: np.ndarray, n: int = 8) -> np.ndarray:
-    """Select `min(n, M)` uniformly spaced frame indices over `[0, t_q]`."""
-    m = len(ts)
-    if m <= n:
-        return np.arange(m, dtype=int)
-    targets = np.linspace(float(ts[0]), float(ts[-1]), n)
-    picked: list[int] = []
-    used: set[int] = set()
-    for t in targets:
-        order = np.argsort(np.abs(ts - t))
-        idx = next(int(i) for i in order if int(i) not in used)
-        picked.append(idx)
-        used.add(idx)
-    return np.sort(np.asarray(picked, dtype=int))
-
-
-def select_oxford_topk(scores: np.ndarray, n: int = 8) -> np.ndarray:
-    """Select Top-`n` highest-scoring SigLIP frames, sorted chronologically."""
-    m = len(scores)
-    if m <= n:
-        return np.arange(m, dtype=int)
-    return np.sort(np.argsort(scores)[-n:]).astype(int)
-
-
-def select_topk_spaced(scores: np.ndarray, ts: np.ndarray, n: int = 8, min_gap: float = 2.0) -> np.ndarray:
-    """Greedy Top-`n` selection enforcing `>= min_gap` seconds spacing, with short-video fallback."""
-    m = len(scores)
-    if m <= n:
-        return np.arange(m, dtype=int)
-    order = np.argsort(scores)[::-1]
-    picked: list[int] = []
-    for i in order:
-        idx = int(i)
-        if all(abs(float(ts[idx]) - float(ts[j])) >= min_gap - 1e-9 for j in picked):
-            picked.append(idx)
-            if len(picked) == n:
-                break
-    # Greedy fallback if video duration < n * min_gap: fill remaining slots by score.
-    if len(picked) < n:
-        picked_set = set(picked)
-        for i in order:
-            idx = int(i)
-            if idx not in picked_set:
-                picked.append(idx)
-                picked_set.add(idx)
-                if len(picked) == n:
-                    break
-    return np.sort(np.asarray(picked, dtype=int))
-
-
-def select_hybrid(scores: np.ndarray, ts: np.ndarray, k1: int = 4, k2: int = 4, min_gap: float = 2.0) -> np.ndarray:
-    """Select `k1` spaced Top-K semantic peaks + `k2` most recent frames before `t_q`, deduplicated."""
-    m, n = len(scores), k1 + k2
-    if m <= n:
-        return np.arange(m, dtype=int)
-    peaks = select_topk_spaced(scores, ts, n=k1, min_gap=min_gap).tolist()
-    picked = set(peaks)
-    recent: list[int] = []
-    for idx in range(m - 1, -1, -1):
-        if idx not in picked:
-            recent.append(idx)
-            picked.add(idx)
-            if len(recent) == k2:
-                break
-    return np.sort(np.asarray(peaks + recent, dtype=int))
 
 
 def encode_texts_siglip(
@@ -297,20 +238,14 @@ def run_diagnostic(
             s = emb_c @ text_embs[q]
             m = len(s)
 
-            # Stable Oxford softmax weights w_i = softmax(s_i / tau).
-            z = (s - float(s.max())) / tau
-            exp_z = np.exp(z)
-            w = exp_z / float(exp_z.sum())
+            # Stable Oxford softmax weights, normalized entropy H(w) in [0, 1], and margin m.
+            w, entropy_h, margin_m = compute_confidence(s, tau=tau)
 
             # Phase 1.1: temporal peak & barycenter.
             t_star = float(ts_c[int(np.argmax(s))])
             t_bar = float(np.dot(w, ts_c))
             delay_s = max(0.0, t_q - t_star)
             rel_time = (t_star / t_q) if t_q > _CAUSAL_EPS else float("nan")
-
-            # Phase 1.3: normalized entropy H(w) in [0, 1] and margin m.
-            entropy_h = float(np.clip(-(1.0 / np.log(m)) * np.sum(w * np.log(w + 1e-12)), 0.0, 1.0)) if m > 1 else 0.0
-            margin_m = float(np.max(s) - np.median(s))
             q_style = "referential" if is_referential_question(q) else "explicit"
 
             # Phase 1.2: Proxy Oracle t_oracle & 4 fixed-budget selectors.
