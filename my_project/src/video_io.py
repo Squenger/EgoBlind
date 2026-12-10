@@ -7,7 +7,11 @@ import time
 from pathlib import Path
 import numpy as np
 import pandas as pd
-from decord import VideoReader, cpu
+try:
+    from decord import VideoReader, cpu
+except ImportError:  # Allow path-indexing helpers on macOS/CPU setups without decord.
+    VideoReader = None
+    cpu = None
 
 _PREFIX_RE = re.compile(r"^(?:video|vid|v)[_-]?", re.IGNORECASE)
 _DIGITS_RE = re.compile(r"\d+")
@@ -88,6 +92,8 @@ def load_causal_frames(video_path: str | Path, t_q: float, fps: float = 2.0) -> 
         `timestamps <= t_q + 1e-6`.
     """
     assert fps > 0, f"fps must be > 0, got {fps}"
+    if VideoReader is None or cpu is None:
+        raise ImportError("decord is required for load_causal_frames.")
     t_q = float(t_q)
     vr = VideoReader(str(video_path), ctx=cpu(0))
     n = len(vr)
