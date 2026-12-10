@@ -34,12 +34,22 @@ def _norm_keys(name: str | int) -> tuple[list[str], list[str]]:
     return list(dict.fromkeys(primary)), list(dict.fromkeys(fallback))
 
 
+def is_valid_mp4(path: Path) -> bool:
+    """Return True for real `.mp4` files, excluding macOS `._*` and `__MACOSX` metadata."""
+    return not path.name.startswith("._") and "__MACOSX" not in str(path)
+
+
+def list_mp4_files(video_dir: Path) -> list[Path]:
+    """Return sorted real `.mp4` files under `video_dir`, skipping macOS metadata."""
+    return sorted(p for p in Path(video_dir).rglob("*.mp4") if is_valid_mp4(p))
+
+
 def build_video_index(video_dir: Path) -> dict[str, Path]:
-    """Recursively index all `.mp4` files under `video_dir` by normalized ID keys."""
+    """Recursively index all real `.mp4` files under `video_dir` by normalized ID keys."""
     index: dict[str, Path] = {}
     fallbacks: list[tuple[str, Path]] = []
 
-    for path in sorted(Path(video_dir).rglob("*.mp4")):
+    for path in list_mp4_files(video_dir):
         primary, fb = _norm_keys(path.stem)
         for key in primary:
             index.setdefault(key, path)
