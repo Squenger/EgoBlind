@@ -1,14 +1,72 @@
-"""Strictly causal video frame loading using decord.VideoReader."""
+"""Strictly causal video frame loading and recursive path resolution for EgoBlind."""
 
 import argparse
+import re
+import sys
+import time
 from pathlib import Path
 import numpy as np
 import pandas as pd
 from decord import VideoReader, cpu
 
+_PREFIX_RE = re.compile(r"^(?:video|vid|v)[_-]?", re.IGNORECASE)
+_DIGITS_RE = re.compile(r"\d+")
+_CAUSAL_EPS = 1e-6
+
+
+def _norm_keys(name: str | int) -> tuple[list[str], list[str]]:
+    """Return `(primary_keys, fallback_keys)` normalized from a video ID or file stem."""
+    raw = str(name).strip()
+    stripped = _PREFIX_RE.sub("", raw)
+    primary = [raw, stripped] if stripped != raw else [raw]
+    fallback: list[str] = []
+
+    if stripped.isdigit():
+        num = stripped.lstrip("0") or "0"
+        primary.extend([num, num.zfill(5)])
+    else:
+        # Fallback for filenames with extra prefixes/suffixes (e.g. `clip_00953_test`).
+        nums = _DIGITS_RE.findall(stripped)
+        if len(nums) == 1:
+            num = nums[0].lstrip("0") or "0"
+            fallback.extend([nums[0], num, num.zfill(5)])
+
+    return list(dict.fromkeys(primary)), list(dict.fromkeys(fallback))
+
+
+def build_video_index(video_dir: Path) -> dict[str, Path]:
+    """Recursively index all `.mp4` files under `video_dir` by normalized ID keys."""
+    index: dict[str, Path] = {}
+    fallbacks: list[tuple[str, Path]] = []
+
+    for path in sorted(Path(video_dir).rglob("*.mp4")):
+        primary, fb = _norm_keys(path.stem)
+        for key in primary:
+            index.setdefault(key, path)
+        for key in fb:
+            fallbacks.append((key, path))
+
+    for key, path in fallbacks:
+        index.setdefault(key, path)
+    return index
+
+
+def resolve_video_path(
+    video_dir: Path,
+    video_name: str | int,
+    index: dict[str, Path] | None = None,
+) -> Path | None:
+    """Resolve a CSV `video_name` to its `.mp4` path using a prebuilt or fresh index."""
+    idx = index if index is not None else build_video_index(video_dir)
+    primary, fb = _norm_keys(video_name)
+    for key in primary + fb:
+        if key in idx:
+            return idx[key]
+    return None
+
 
 def load_causal_frames(video_path: str | Path, t_q: float, fps: float = 2.0) -> tuple[np.ndarray, list[float]]:
-    """Decode RGB frames at `fps` strictly up to timestamp `t_q` (no future leakage).
+    """Decode RGB frames at `fps` strictly up to `t_q` (never reads future frames).
 
     Args:
         video_path: Path to the video file.
@@ -16,9 +74,8 @@ def load_causal_frames(video_path: str | Path, t_q: float, fps: float = 2.0) -> 
         fps: Target uniform sampling rate in frames per second (> 0).
 
     Returns:
-        Tuple `(frames, timestamps)`:
-            - frames: RGB uint8 numpy array of shape `(T, H, W, 3)`.
-            - timestamps: List of `T` frame timestamps in seconds, all `<= t_q`.
+        `(frames, timestamps)` where `frames` is uint8 `(T, H, W, 3)` and all
+        `timestamps <= t_q + 1e-6`.
     """
     assert fps > 0, f"fps must be > 0, got {fps}"
     t_q = float(t_q)
@@ -27,75 +84,99 @@ def load_causal_frames(video_path: str | Path, t_q: float, fps: float = 2.0) -> 
     if n == 0:
         return np.empty((0, 0, 0, 3), dtype=np.uint8), []
 
-    # Read container PTS without decoding pixels; fall back to average FPS if unavailable.
+    # Read container PTS without decoding pixels; fall back to avg FPS if unavailable.
     try:
         pts = np.asarray(vr.get_frame_timestamp(np.arange(n))[:, 0], dtype=np.float64)
     except Exception:
         pts = np.arange(n, dtype=np.float64) / float(vr.get_avg_fps())
 
-    # Filter strictly causal indices BEFORE any decoding (also caps if t_q > video duration).
-    valid = np.flatnonzero(pts <= t_q)
+    # Strictly causal filter BEFORE decoding (caps naturally when t_q > video duration).
+    valid = np.flatnonzero(pts <= t_q + _CAUSAL_EPS)
     if len(valid) == 0:
         return np.empty((0, 0, 0, 3), dtype=np.uint8), []
 
-    # Uniform target grid in [t_start, min(t_q, last_pts)]; snap left so rounding never crosses t_q.
+    # Uniform target grid in [t_start, min(t_q, last_pts)]; snap left so rounding stays causal.
     t_start, t_end = float(pts[valid[0]]), min(t_q, float(pts[valid[-1]]))
     targets = np.arange(t_start, t_end + 1e-9, 1.0 / fps)
     pos = np.clip(np.searchsorted(pts[valid], targets, side="right") - 1, 0, len(valid) - 1)
     indices = np.unique(valid[pos])
 
     timestamps = [float(pts[i]) for i in indices]
-    assert all(ts <= t_q for ts in timestamps), f"Causality violation: {max(timestamps)} > {t_q}"
+    assert max(timestamps) <= t_q + _CAUSAL_EPS, f"Causality violation: {max(timestamps)} > {t_q}"
 
     frames = vr.get_batch(indices.tolist()).asnumpy()
     return frames, timestamps
 
 
-def resolve_video_path(video_dir: Path, video_name: str | int) -> Path | None:
-    """Find a video file matching `video_name` under `video_dir`.
+def verify_causal_csv(
+    video_dir: Path,
+    csv_path: Path,
+    fps: float = 2.0,
+    index: dict[str, Path] | None = None,
+) -> list[dict]:
+    """Decode each unique video in `csv_path` up to its max `start-time/s` and check causality."""
+    idx = index if index is not None else build_video_index(video_dir)
+    df = pd.read_csv(csv_path)
+    videos = df.groupby("video_name", sort=True)["start-time/s"].max()
 
-    Args:
-        video_dir: Root directory containing EgoBlind videos.
-        video_name: Video identifier from the CSV (e.g. `923`).
+    rows: list[dict] = []
+    for name, t_q in videos.items():
+        t_q = float(t_q)
+        path = resolve_video_path(video_dir, name, index=idx)
+        if not path:
+            rows.append({"video_id": str(name), "t_q": t_q, "n_frames": 0, "max_ts": float("nan"), "causal_ok": False, "decode_s": 0.0, "error": "MISSING"})
+            continue
+        t0 = time.perf_counter()
+        try:
+            frames, ts = load_causal_frames(path, t_q=t_q, fps=fps)
+            dt = time.perf_counter() - t0
+            max_ts = max(ts) if ts else float("nan")
+            causal_ok = bool(ts) and (max_ts <= t_q + _CAUSAL_EPS)
+            rows.append({"video_id": str(name), "t_q": t_q, "n_frames": len(frames), "max_ts": max_ts, "causal_ok": causal_ok, "decode_s": dt, "error": "" if causal_ok else "EMPTY_OR_CAUSAL"})
+        except Exception as exc:
+            rows.append({"video_id": str(name), "t_q": t_q, "n_frames": 0, "max_ts": float("nan"), "causal_ok": False, "decode_s": time.perf_counter() - t0, "error": str(exc)})
+    return rows
 
-    Returns:
-        Matching file Path, or None if not found.
-    """
-    stem = str(video_name).strip()
-    direct = video_dir / f"{stem}.mp4"
-    if direct.is_file():
-        return direct
-    # shortcut: falls back to recursive glob if Drive extracted into subfolders; index once if slow.
-    return next(video_dir.rglob(f"{stem}.mp4"), None)
+
+def check_coverage(video_dir: Path, csv_path: Path, index: dict[str, Path] | None = None) -> dict:
+    """Fast path-only check of how many unique videos in `csv_path` exist under `video_dir`."""
+    idx = index if index is not None else build_video_index(video_dir)
+    unique_ids = sorted(pd.read_csv(csv_path)["video_name"].astype(str).unique())
+    missing = [vid for vid in unique_ids if resolve_video_path(video_dir, vid, index=idx) is None]
+    return {"found": len(unique_ids) - len(missing), "total": len(unique_ids), "missing": missing}
 
 
 def main() -> None:
-    """CLI smoke test: decode all unique videos in debug_20.csv and verify causality."""
+    """CLI smoke test: causal decoding on debug_20.csv + optional coverage check."""
     root = Path(__file__).resolve().parents[2]
-    parser = argparse.ArgumentParser(description="Verify causal decoding on debug_20.csv.")
+    parser = argparse.ArgumentParser(description="Verify causal decoding and dataset coverage.")
     parser.add_argument("--video_dir", type=Path, required=True)
     parser.add_argument("--csv", type=Path, default=root / "my_project/splits/debug_20.csv")
     parser.add_argument("--fps", type=float, default=2.0)
+    parser.add_argument("--check_coverage_csv", type=Path, default=None)
     args = parser.parse_args()
 
-    df = pd.read_csv(args.csv)
-    videos = df.groupby("video_name", sort=True)["start-time/s"].max()
+    idx = build_video_index(args.video_dir)
+    rows = verify_causal_csv(args.video_dir, args.csv, fps=args.fps, index=idx)
+    ok = sum(r["causal_ok"] for r in rows)
 
-    ok = 0
-    for name, t_q in videos.items():
-        path = resolve_video_path(args.video_dir, name)
-        if not path:
-            print(f"[MISSING] {name} (t_q={t_q:.2f}s)")
-            continue
-        try:
-            frames, ts = load_causal_frames(path, t_q=float(t_q), fps=args.fps)
-            last_ts = ts[-1] if ts else float("nan")
-            ok += 1
-            print(f"[OK] {name}: {len(frames)} frames {tuple(frames.shape)}, last_ts={last_ts:.3f}s <= {t_q:.2f}s")
-        except Exception as exc:
-            print(f"[ERROR] {name}: {exc}")
+    for r in rows:
+        if r["causal_ok"]:
+            print(f"[OK] {r['video_id']}: {r['n_frames']} frames, max_ts={r['max_ts']:.3f}s <= {r['t_q']:.2f}s ({r['decode_s']:.2f}s)")
+        else:
+            print(f"[{r['error']}] {r['video_id']} (t_q={r['t_q']:.2f}s)")
+    print(f"\nSummary: {ok}/{len(rows)} videos decoded causally.")
 
-    print(f"\nSummary: {ok}/{len(videos)} videos decoded causally.")
+    cov_ok = True
+    if args.check_coverage_csv:
+        cov = check_coverage(args.video_dir, args.check_coverage_csv, index=idx)
+        print(f"Coverage ({args.check_coverage_csv.name}): {cov['found']}/{cov['total']} unique videos found.")
+        if cov["missing"]:
+            print(f"Missing sample ({len(cov['missing'])} total): {cov['missing'][:10]}")
+            cov_ok = False
+
+    if ok < len(rows) or not cov_ok:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
