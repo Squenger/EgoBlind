@@ -1,0 +1,402 @@
+{
+  "cal_001": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01230",
+    "gemini_pred": "no",
+    "gemini_score": 0
+  },
+  "cal_002": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_01304",
+    "gemini_pred": "yes",
+    "gemini_score": 4
+  },
+  "cal_003": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01005",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_004": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_00942",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_005": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_01100",
+    "gemini_pred": "no",
+    "gemini_score": 0
+  },
+  "cal_006": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_01093",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_007": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01431",
+    "gemini_pred": "no",
+    "gemini_score": 1
+  },
+  "cal_008": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_01354",
+    "gemini_pred": "no",
+    "gemini_score": 1
+  },
+  "cal_009": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_01084",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_010": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_00977",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_011": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_01143",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_012": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_01408",
+    "gemini_pred": "yes",
+    "gemini_score": 4
+  },
+  "cal_013": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01048",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_014": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01290",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_015": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_01434",
+    "gemini_pred": "no",
+    "gemini_score": 1
+  },
+  "cal_016": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_01270",
+    "gemini_pred": "no",
+    "gemini_score": 1
+  },
+  "cal_017": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_01094",
+    "gemini_pred": "no",
+    "gemini_score": 2
+  },
+  "cal_018": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01351",
+    "gemini_pred": "yes",
+    "gemini_score": 3
+  },
+  "cal_019": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_01257",
+    "gemini_pred": "yes",
+    "gemini_score": 4
+  },
+  "cal_020": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_01215",
+    "gemini_pred": "no",
+    "gemini_score": 2
+  },
+  "cal_021": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_01113",
+    "gemini_pred": "no",
+    "gemini_score": 0
+  },
+  "cal_022": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_00923",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_023": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_01049",
+    "gemini_pred": "no",
+    "gemini_score": 0
+  },
+  "cal_024": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_01064",
+    "gemini_pred": "no",
+    "gemini_score": 0
+  },
+  "cal_025": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_01434",
+    "gemini_pred": "no",
+    "gemini_score": 1
+  },
+  "cal_026": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01279",
+    "gemini_pred": "no",
+    "gemini_score": 0
+  },
+  "cal_027": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_00957",
+    "gemini_pred": "no",
+    "gemini_score": 0
+  },
+  "cal_028": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_00923",
+    "gemini_pred": "no",
+    "gemini_score": 1
+  },
+  "cal_029": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01268",
+    "gemini_pred": "no",
+    "gemini_score": 1
+  },
+  "cal_030": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01571",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_031": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_01571",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_032": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01202",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_033": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01375",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_034": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01256",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_035": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01217",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_036": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_01371",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_037": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_01325",
+    "gemini_pred": "yes",
+    "gemini_score": 4
+  },
+  "cal_038": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_01467",
+    "gemini_pred": "no",
+    "gemini_score": 1
+  },
+  "cal_039": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_01552",
+    "gemini_pred": "no",
+    "gemini_score": 1
+  },
+  "cal_040": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_00956",
+    "gemini_pred": "no",
+    "gemini_score": 1
+  },
+  "cal_041": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_01016",
+    "gemini_pred": "no",
+    "gemini_score": 1
+  },
+  "cal_042": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_01559",
+    "gemini_pred": "yes",
+    "gemini_score": 3
+  },
+  "cal_043": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_00937",
+    "gemini_pred": "no",
+    "gemini_score": 2
+  },
+  "cal_044": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01479",
+    "gemini_pred": "no",
+    "gemini_score": 1
+  },
+  "cal_045": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01131",
+    "gemini_pred": "no",
+    "gemini_score": 2
+  },
+  "cal_046": {
+    "source_file": "eval_subset_hybrid_n8_eval.jsonl",
+    "strategy": "hybrid",
+    "n_frames": 8,
+    "video_id": "v_01465",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_047": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_01437",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  },
+  "cal_048": {
+    "source_file": "eval_subset_topk_spaced_n16_eval.jsonl",
+    "strategy": "topk_spaced",
+    "n_frames": 16,
+    "video_id": "v_01434",
+    "gemini_pred": "no",
+    "gemini_score": 0
+  },
+  "cal_049": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_01061",
+    "gemini_pred": "no",
+    "gemini_score": 0
+  },
+  "cal_050": {
+    "source_file": "eval_subset_uniform_n8_eval.jsonl",
+    "strategy": "uniform",
+    "n_frames": 8,
+    "video_id": "v_00935",
+    "gemini_pred": "yes",
+    "gemini_score": 5
+  }
+}

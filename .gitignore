@@ -9,3 +9,4 @@ videos/
 .env
 __pycache__/
 .venv/
+my_project/data/calibration_inputs/

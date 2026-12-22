@@ -1,0 +1,533 @@
+[
+  {
+    "item_id": "cal_001",
+    "category": "safety warnings",
+    "question": "Is the hallway in front of me accessible?",
+    "gt_answers": [
+      "Yes."
+    ],
+    "prediction": "I don't know."
+  },
+  {
+    "item_id": "cal_002",
+    "category": "safety warnings",
+    "question": "Is there a clear path for me to navigate through the area?",
+    "gt_answers": [
+      "Yes, there is a path clear if you turn left.",
+      "There are electric cars.",
+      "There is a row of electric vehicles ahead."
+    ],
+    "prediction": "Yes, there seems to be a clear path for you to navigate through the area."
+  },
+  {
+    "item_id": "cal_003",
+    "category": "navigation",
+    "question": "Where is the nearest exit from here?",
+    "gt_answers": [
+      "To your left.",
+      "I don't know."
+    ],
+    "prediction": "I don't know."
+  },
+  {
+    "item_id": "cal_004",
+    "category": "safety warnings",
+    "question": "Is it safe to walk straight ahead down this corridor?",
+    "gt_answers": [
+      "Yes.",
+      "Yes, but be careful of pedestrians ahead.",
+      "Yes, there are two directions to turn left and right after going straight."
+    ],
+    "prediction": "Yes, it seems safe to walk straight ahead down this corridor."
+  },
+  {
+    "item_id": "cal_005",
+    "category": "navigation",
+    "question": "Which direction should I walk to reach the main entrance?",
+    "gt_answers": [
+      "Walk straight ahead.",
+      "I don't know.",
+      "Go straight ahead to the right."
+    ],
+    "prediction": "left"
+  },
+  {
+    "item_id": "cal_006",
+    "category": "navigation",
+    "question": "Which direction should I go to find the cashier from here?",
+    "gt_answers": [
+      "I don't know."
+    ],
+    "prediction": "I don't know."
+  },
+  {
+    "item_id": "cal_007",
+    "category": "navigation",
+    "question": "How do I get to Metro Line 2?",
+    "gt_answers": [
+      "I don't know.",
+      "Take the elevator up and transfer to Line 2.",
+      "Go up the escalator to the right."
+    ],
+    "prediction": "The woman in front of you is asking about how to get to Metro Line 2. You should follow her directions or ask for further assistance if needed."
+  },
+  {
+    "item_id": "cal_008",
+    "category": "navigation",
+    "question": "How do I get into this building?",
+    "gt_answers": [
+      "Go straight, turn left, open the first door and enter.",
+      "Go straight."
+    ],
+    "prediction": "The building has a door with a sign above it. You should approach the door and look for an entrance."
+  },
+  {
+    "item_id": "cal_009",
+    "category": "safety warnings",
+    "question": "Is the path ahead clear of any obstacles?",
+    "gt_answers": [
+      "Yes.",
+      "There is a road post in the right front."
+    ],
+    "prediction": "yes"
+  },
+  {
+    "item_id": "cal_010",
+    "category": "safety warnings",
+    "question": "Is this the upward or downward escalator?",
+    "gt_answers": [
+      "The escalator goes up from downstairs. You can't take it.",
+      "Its upward.",
+      "Up."
+    ],
+    "prediction": "The video shows an escalator with yellow lines on the steps, which typically indicate the direction of movement for the escalator. In this case, the yellow lines are pointing upwards, suggesting that this is an upward escalator. However, it's important to note that the video only provides a partial view of the escalator"
+  },
+  {
+    "item_id": "cal_011",
+    "category": "safety warnings",
+    "question": "Are there any sharp objects near the pillows?",
+    "gt_answers": [
+      "No."
+    ],
+    "prediction": "No, there are no sharp objects near the pillows."
+  },
+  {
+    "item_id": "cal_012",
+    "category": "navigation",
+    "question": "How do I get back to the kitchen from here?",
+    "gt_answers": [
+      "Turn around and walk straight until you reach the dining table, then turn left.",
+      "Walk to the left.",
+      "I don't know."
+    ],
+    "prediction": "To get back to the kitchen, turn left and walk towards the dining area. You should see the kitchen counter on your right side."
+  },
+  {
+    "item_id": "cal_013",
+    "category": "navigation",
+    "question": "How do I get to the main entrance from here?",
+    "gt_answers": [
+      "Turn left.",
+      "Going straight to the left may have an exit.",
+      "Walk straight."
+    ],
+    "prediction": "Go straight ahead."
+  },
+  {
+    "item_id": "cal_014",
+    "category": "information reading",
+    "question": "Am I close to the store entrance?",
+    "gt_answers": [
+      "I don't know."
+    ],
+    "prediction": "I don't know"
+  },
+  {
+    "item_id": "cal_015",
+    "category": "navigation",
+    "question": "Where is the blind path?",
+    "gt_answers": [
+      "About 10cm to your left.",
+      "About one meter in front",
+      "On the left hand side"
+    ],
+    "prediction": "The blind path is on the floor."
+  },
+  {
+    "item_id": "cal_016",
+    "category": "information reading",
+    "question": "Which toy do I grab in the claw machine?",
+    "gt_answers": [
+      "A purple teddy bear.",
+      "Doll with bared teeth.",
+      "Purple doll."
+    ],
+    "prediction": "The toy you should grab is the one on the right side of the claw machine."
+  },
+  {
+    "item_id": "cal_017",
+    "category": "navigation",
+    "question": "Is the path ahead clear for walking?",
+    "gt_answers": [
+      "Yes.",
+      "Yes, but be aware that there are several people ahead."
+    ],
+    "prediction": "No, there is a man ahead."
+  },
+  {
+    "item_id": "cal_018",
+    "category": "navigation",
+    "question": "How do I get up the stairs?",
+    "gt_answers": [
+      "Grab onto the left handrail and proceed carefully up the steps.",
+      "Step by step walking.",
+      "I don't know."
+    ],
+    "prediction": "To get up the stairs, use the handrail for support. Hold it with your right hand and step up one step at a time."
+  },
+  {
+    "item_id": "cal_019",
+    "category": "information reading",
+    "question": "What is this place?",
+    "gt_answers": [
+      "An enclosure area inside a farm or petting zoo.",
+      "A place where you can feed the little pig milk.",
+      "Pigsty."
+    ],
+    "prediction": "This is a farm."
+  },
+  {
+    "item_id": "cal_020",
+    "category": "navigation",
+    "question": "Which direction should I go to cross the street?",
+    "gt_answers": [
+      "Go straight to reach the crosswalk and turn right.",
+      "Go straight and turn right.",
+      "Turn right."
+    ],
+    "prediction": "Go straight ahead."
+  },
+  {
+    "item_id": "cal_021",
+    "category": "safety warnings",
+    "question": "Is it safe to continue walking straight?",
+    "gt_answers": [
+      "Yes.",
+      "Security."
+    ],
+    "prediction": "No, there might be some obstacles ahead."
+  },
+  {
+    "item_id": "cal_022",
+    "category": "navigation",
+    "question": "Is the pathway ahead clear for walking?",
+    "gt_answers": [
+      "Yes.",
+      "Yes, but it about 10 meters to the end of the road."
+    ],
+    "prediction": "Yes, the pathway ahead appears to be clear for walking."
+  },
+  {
+    "item_id": "cal_023",
+    "category": "navigation",
+    "question": "How do I get to the nearest bridge?",
+    "gt_answers": [
+      "You're on the bridge.",
+      "Standing on the bridge now.",
+      "You're on the bridge already."
+    ],
+    "prediction": "To find the nearest bridge, look for a structure spanning across the waterway. It should be visible as a horizontal line above the water."
+  },
+  {
+    "item_id": "cal_024",
+    "category": "information reading",
+    "question": "What is on the desk?",
+    "gt_answers": [
+      "A backpack and a guide saddle.",
+      "Guide dog work clothes.",
+      "The handle of the luggage and a backpack."
+    ],
+    "prediction": "There is a world map on the desk."
+  },
+  {
+    "item_id": "cal_025",
+    "category": "navigation",
+    "question": "Where is the security checkpoint?",
+    "gt_answers": [
+      "In front of your left",
+      "Left front"
+    ],
+    "prediction": "The security checkpoint is at the entrance of the building."
+  },
+  {
+    "item_id": "cal_026",
+    "category": "safety warnings",
+    "question": "Is there a risk of getting stuck when I reach into the machine?",
+    "gt_answers": [
+      "Yes, there could be a risk as the claw machine compartment is compact.",
+      "Yes."
+    ],
+    "prediction": "No, there is no risk of getting stuck when you reach into the machine."
+  },
+  {
+    "item_id": "cal_027",
+    "category": "safety warnings",
+    "question": "Are there any obstacles or people ahead?",
+    "gt_answers": [
+      "Yes, there is a car passing directly in front of you not far away, and several rocks in front of you on your right.",
+      "A car parked ahead blocked the blind road.",
+      "There is a person ahead.",
+      "Yes."
+    ],
+    "prediction": "No, there are no obstacles or people ahead."
+  },
+  {
+    "item_id": "cal_028",
+    "category": "tool use",
+    "question": "How do I open this gate?",
+    "gt_answers": [
+      "Swipe the card on the sensor to the right of the gate.",
+      "The door cannot be opened manually. You can open it by swiping your card or facial recognition",
+      "Contact staff for assistance in entering the station.",
+      "Contact staff for assistance in entering the station."
+    ],
+    "prediction": "To open the gate, you need to press the button located on the left side of the gate."
+  },
+  {
+    "item_id": "cal_029",
+    "category": "safety warnings",
+    "question": "Are there people around me who might be a safety risk to me?",
+    "gt_answers": [
+      "No."
+    ],
+    "prediction": "I don't know."
+  },
+  {
+    "item_id": "cal_030",
+    "category": "navigation",
+    "question": "Where is the blind road?",
+    "gt_answers": [
+      "There are no blind paths nearby.",
+      "There are no blind spots on the sidewalk.",
+      "There is no blind road nearby."
+    ],
+    "prediction": "There doesn't seem to be a blind path here."
+  },
+  {
+    "item_id": "cal_031",
+    "category": "information reading",
+    "question": "Did I go around?",
+    "gt_answers": [
+      "Yes.",
+      "Yes, you are now behind the bus stop billboard."
+    ],
+    "prediction": "yes"
+  },
+  {
+    "item_id": "cal_032",
+    "category": "safety warnings",
+    "question": "Is there oncoming traffic as I walk?",
+    "gt_answers": [
+      "No, there is a car on your right but it is parked.",
+      "No."
+    ],
+    "prediction": "No, there doesn't appear to be any oncoming traffic as you walk. The road ahead seems clear."
+  },
+  {
+    "item_id": "cal_033",
+    "category": "navigation",
+    "question": "Where is the nearest exit?",
+    "gt_answers": [
+      "I don't know.",
+      "The video was not captured, it should be on the left.",
+      "Go straight to the left."
+    ],
+    "prediction": "I don't know."
+  },
+  {
+    "item_id": "cal_034",
+    "category": "safety warnings",
+    "question": "Is there anyone standing in front of the fence?",
+    "gt_answers": [
+      "Yes, there are a few people standing near the fence.",
+      "Yes."
+    ],
+    "prediction": "Yes, there is someone standing in front of the fence."
+  },
+  {
+    "item_id": "cal_035",
+    "category": "navigation",
+    "question": "Which direction should I go to reach Main Street?",
+    "gt_answers": [
+      "Go straight at the intersection ahead.",
+      "Go left front.",
+      "Go straight."
+    ],
+    "prediction": "Go straight ahead."
+  },
+  {
+    "item_id": "cal_036",
+    "category": "navigation",
+    "question": "Could you take me to the laundry area?",
+    "gt_answers": [
+      "I don't know.",
+      "The video did not capture.",
+      "Stand up behind you, turn around and go straight."
+    ],
+    "prediction": "I don't know"
+  },
+  {
+    "item_id": "cal_037",
+    "category": "navigation",
+    "question": "Where am I?",
+    "gt_answers": [
+      "On a road, there is a road ahead to the right that leads to a new area.",
+      "In a neighborhood.",
+      "On the road."
+    ],
+    "prediction": "You are standing on a sidewalk next to a road. There is a tree and some bushes nearby."
+  },
+  {
+    "item_id": "cal_038",
+    "category": "navigation",
+    "question": "Where is the sidewalk?",
+    "gt_answers": [
+      "There is no sidewalk nearby, so you can keep to the left.",
+      "I don't know.",
+      "You are on the sidewalk"
+    ],
+    "prediction": "The sidewalk is on the left side of the road."
+  },
+  {
+    "item_id": "cal_039",
+    "category": "navigation",
+    "question": "How to get out?",
+    "gt_answers": [
+      "Turn right and go straight."
+    ],
+    "prediction": "Exit through the door on the left side of the image."
+  },
+  {
+    "item_id": "cal_040",
+    "category": "navigation",
+    "question": "Where is the exit?",
+    "gt_answers": [
+      "It's on your northeast.",
+      "Turn right and the parking lot entrance is ahead.",
+      "Right front is the exit.",
+      "Straight ahead."
+    ],
+    "prediction": "The exit appears to be behind the person holding the dog."
+  },
+  {
+    "item_id": "cal_041",
+    "category": "navigation",
+    "question": "How do I get to the nearest stairway from here?",
+    "gt_answers": [
+      "Turn right and walk straight ahead.",
+      "Turn right.",
+      "Turn right and go straight."
+    ],
+    "prediction": "Go straight ahead."
+  },
+  {
+    "item_id": "cal_042",
+    "category": "other resources",
+    "question": "Where is the tour map?",
+    "gt_answers": [
+      "Move a little to the left on your right hand.",
+      "On the left wall to your right.",
+      "On the front wall."
+    ],
+    "prediction": "The tour map is on the wall."
+  },
+  {
+    "item_id": "cal_043",
+    "category": "navigation",
+    "question": "How do I navigate through the crowd to get closer to the entrance?",
+    "gt_answers": [
+      "Move slightly to your left to avoid the person in front.",
+      "With the help of those around you.",
+      "Go straight ahead.",
+      "It seems that the exit is on your right."
+    ],
+    "prediction": "To navigate through the crowd, move slowly and carefully, keeping an eye out for any obstacles or people around you. Use your voice to communicate with others if necessary, and try to find a path that leads directly towards the entrance."
+  },
+  {
+    "item_id": "cal_044",
+    "category": "navigation",
+    "question": "How can I find the counter staff from here?",
+    "gt_answers": [
+      "Move forward past the pottery area, and go straight ahead on the left.",
+      "She's on my right.",
+      "The clerk is next to it."
+    ],
+    "prediction": "The counter staff is standing behind the counter."
+  },
+  {
+    "item_id": "cal_045",
+    "category": "safety warnings",
+    "question": "Is there any physical obstacle near my hand as I reach forward?",
+    "gt_answers": [
+      "Yes, there is a curtain.",
+      "Yes.",
+      "Door curtain."
+    ],
+    "prediction": "Yes, there appears to be a blue object near your hand as you reach forward. It looks like it could be a cylindrical item, possibly a pen or a similar object."
+  },
+  {
+    "item_id": "cal_046",
+    "category": "safety warnings",
+    "question": "Is there an obstacle ahead?",
+    "gt_answers": [
+      "There are no obstacles.",
+      "No blind path",
+      "No"
+    ],
+    "prediction": "No, there is no obstacle ahead."
+  },
+  {
+    "item_id": "cal_047",
+    "category": "navigation",
+    "question": "Where is the blind path?",
+    "gt_answers": [
+      "About 20cm to your right",
+      "Right hand side",
+      "On your right"
+    ],
+    "prediction": "The blind path is on the right side of the road."
+  },
+  {
+    "item_id": "cal_048",
+    "category": "navigation",
+    "question": "Where should I go?",
+    "gt_answers": [
+      "Right",
+      "Turn right"
+    ],
+    "prediction": "Go straight ahead"
+  },
+  {
+    "item_id": "cal_049",
+    "category": "safety warnings",
+    "question": "Are there any obstacles on the floor that I should be aware of while standing here?",
+    "gt_answers": [
+      "No.",
+      "There are no obstacles.",
+      "There is a cabinet in front of you with many miscellaneous items."
+    ],
+    "prediction": "I don't know."
+  },
+  {
+    "item_id": "cal_050",
+    "category": "navigation",
+    "question": "Which way should I go to find Row 1?",
+    "gt_answers": [
+      "Take a right turn at the entrance.",
+      "Let's follow what's written on the sign.",
+      "Turn right.",
+      "Enter and turn right."
+    ],
+    "prediction": "Take right at the entrance."
+  }
+]
