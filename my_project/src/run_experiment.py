@@ -29,8 +29,14 @@ from my_project.src.vlm_runner import (
     decode_frames_at_timestamps,
 )
 
-SCORED_STRATEGIES = frozenset({"oxford_topk", "hybrid", "adaptive"})
+SCORED_STRATEGIES = frozenset({"oxford_topk", "topk_spaced", "hybrid", "adaptive"})
 DEFAULT_SIGLIP_MODEL = "google/siglip-base-patch16-224"
+
+
+def _empty_cuda_cache() -> None:
+    """Release unused CUDA blocks after SigLIP/Qwen steps and after recoverable errors."""
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
 
 class _DryRunRunner:
@@ -124,8 +130,7 @@ def encode_questions_siglip(
         # Release SigLIP VRAM before loading Qwen2.5-VL-7B in BF16.
         del model, processor
         gc.collect()
-        if dev.startswith("cuda") and torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        _empty_cuda_cache()
     return out
 
 
@@ -212,7 +217,7 @@ def run_experiment(
     k1: int = 4,
     k2: int = 4,
     min_gap: float = 2.0,
-    tau: float = 0.1,
+    tau: float = samplers.DEFAULT_TAU,
     entropy_thresh: float = 0.90,
     margin_thresh: float | None = None,
     siglip_model: str = DEFAULT_SIGLIP_MODEL,
@@ -352,6 +357,8 @@ def run_experiment(
             except Exception as exc:
                 errors += 1
                 print(f"[ERROR] {qid} (vid={vid_id}, t_q={t_q:.2f}s): {exc}", file=sys.stderr)
+            finally:
+                _empty_cuda_cache()
 
     mean_latency = (sum(latencies) / len(latencies)) if latencies else 0.0
     fallback_rate = (fallback_count / processed) if (strategy == "adaptive" and processed > 0) else None
@@ -402,9 +409,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--k1", type=int, default=4)
     parser.add_argument("--k2", type=int, default=4)
     parser.add_argument("--min_gap", type=float, default=2.0)
-    parser.add_argument("--tau", type=float, default=0.1)
+    parser.add_argument("--tau", type=float, default=samplers.DEFAULT_TAU)
     parser.add_argument("--entropy_thresh", type=float, default=0.90)
-    parser.add_argument("--margin_thresh", type=float, default=None)
+    parser.add_argument("--margin_thresh", type=float, default=samplers.DEFAULT_MARGIN_THRESH)
     parser.add_argument("--siglip_model", type=str, default=DEFAULT_SIGLIP_MODEL)
     parser.add_argument("--vlm_model", type=str, default=DEFAULT_MODEL)
     parser.add_argument("--prompt_mode", type=str, choices=list(PROMPT_MODES), default="blind_aware")

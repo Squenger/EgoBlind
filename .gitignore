@@ -8,3 +8,4 @@ results/
 videos/
 .env
 __pycache__/
+.venv/

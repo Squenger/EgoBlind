@@ -5,8 +5,10 @@ from dataclasses import dataclass
 import numpy as np
 
 CAUSAL_EPS = 1e-6
-STRATEGIES = ("q_frame", "uniform", "oxford_topk", "hybrid", "adaptive")
-_ALL_STRATEGIES = (*STRATEGIES, "recent", "topk_spaced")
+DEFAULT_TAU = 0.01  # SigLIP cosines are tight (median margin ~0.0216); tau=0.1 keeps H(w)~0.998.
+DEFAULT_MARGIN_THRESH = 0.0216
+STRATEGIES = ("q_frame", "uniform", "oxford_topk", "topk_spaced", "hybrid", "adaptive")
+_ALL_STRATEGIES = (*STRATEGIES, "recent")
 
 
 @dataclass
@@ -21,7 +23,7 @@ class SelectionResult:
     used_fallback: bool = False
 
 
-def compute_confidence(scores: Sequence[float] | np.ndarray, tau: float = 0.1) -> tuple[np.ndarray, float, float]:
+def compute_confidence(scores: Sequence[float] | np.ndarray, tau: float = DEFAULT_TAU) -> tuple[np.ndarray, float, float]:
     """Compute stable softmax weights, normalized entropy in [0, 1], and peak-to-median margin.
 
     Args:
@@ -175,7 +177,7 @@ def select_frames(
     strategy: str,
     n_frames: int = 8,
     scores: Sequence[float] | np.ndarray | None = None,
-    tau: float = 0.1,
+    tau: float = DEFAULT_TAU,
     k1: int = 4,
     k2: int = 4,
     min_gap: float = 2.0,
@@ -188,9 +190,10 @@ def select_frames(
         - `q_frame`: single closest frame `<= t_q` (ignores `n_frames`).
         - `uniform`: `min(n_frames, M)` evenly spaced frames on `[0, t_q]`.
         - `oxford_topk`: Top-`n_frames` frames by descending relevance score.
+        - `topk_spaced`: Top-`n_frames` scores with `>= min_gap` spacing, greedy fill if the video is short.
         - `hybrid`: `k1` spaced Top-K (`>= min_gap`s) + `k2` most recent frames, completed to `min(n_frames, M)`.
         - `adaptive`: falls back to fixed `recent` when `entropy >= entropy_thresh` (or `margin <= margin_thresh`),
-          otherwise applies `hybrid`.
+          otherwise applies `hybrid`. Default `tau=0.01` is calibrated for SigLIP.
     """
     if strategy not in _ALL_STRATEGIES:
         raise ValueError(f"Unknown strategy {strategy!r}; expected one of {STRATEGIES}.")

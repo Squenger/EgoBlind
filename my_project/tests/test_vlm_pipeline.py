@@ -63,7 +63,7 @@ def _write_synthetic_cache(path: Path, embs: np.ndarray, timestamps: list[float]
 
 def test_syntax_imports_and_no_pydantic() -> None:
     """Verify valid Python syntax, clean module imports, and strict Ponytail no-Pydantic rule."""
-    for rel in ("my_project/src/vlm_runner.py", "my_project/src/run_experiment.py"):
+    for rel in ("my_project/src/vlm_runner.py", "my_project/src/run_experiment.py", "my_project/src/plot_results.py"):
         src = (_ROOT / rel).read_text(encoding="utf-8")
         ast.parse(src)
         assert "pydantic" not in src.lower()
@@ -72,15 +72,20 @@ def test_syntax_imports_and_no_pydantic() -> None:
     assert hasattr(vlm_runner, "QwenVLRunner")
     assert hasattr(run_experiment, "run_experiment")
     assert hasattr(run_experiment, "build_parser")
+    parser = run_experiment.build_parser()
+    args = parser.parse_args(["--out_jsonl", "out.jsonl", "--strategy", "topk_spaced"])
+    assert args.strategy == "topk_spaced"
+    assert args.tau == pytest.approx(0.01)
+    assert args.margin_thresh == pytest.approx(0.0216)
 
 
 def test_notebook_valid_json_and_structure() -> None:
-    """Verify 04_run_vlm_experiments.ipynb is valid nbformat 4 JSON with all 6 required code cells."""
+    """Verify 04_run_vlm_experiments.ipynb is valid nbformat 4 JSON with all 8 required code cells."""
     nb_path = _ROOT / "my_project/notebooks/04_run_vlm_experiments.ipynb"
     nb = json.loads(nb_path.read_text(encoding="utf-8"))
     assert nb["nbformat"] == 4
     code_cells = [c for c in nb["cells"] if c["cell_type"] == "code"]
-    assert len(code_cells) == 6
+    assert len(code_cells) == 8
 
     for cell in code_cells:
         ast.parse("".join(cell["source"]))
@@ -88,6 +93,9 @@ def test_notebook_valid_json_and_structure() -> None:
     all_code = "\n".join("".join(c["source"]) for c in code_cells)
     for token in (
         'drive.mount("/content/drive")',
+        "authenticate_user",
+        "egoblind-mva",
+        "nvidia-smi",
         "vram_gb >= 20.0",
         '"git", "pull", "--ff-only"',
         "adaptive-sampling",
@@ -96,8 +104,15 @@ def test_notebook_valid_json_and_structure() -> None:
         "debug_20.csv",
         "--limit",
         "eval_subset.csv",
+        "topk_spaced",
+        "0.0216",
+        "EgoBlind_data/experiments",
+        "empty_cache",
+        "runtime.unassign",
         "eval_gemini.py",
         "gemini-3.8-flash",
+        "calibrate_export",
+        "plot_results.py",
     ):
         assert token in all_code, f"Missing expected notebook content: {token!r}"
 
@@ -297,3 +312,85 @@ def test_run_experiment_adaptive_mock_runner_and_fallback(tmp_path: Path) -> Non
     )
     assert stats2["processed"] == 0 and stats2["skipped"] == 2 and stats2["errors"] == 0
     assert len(runner.calls) == 2
+
+
+def test_run_experiment_topk_spaced_mock_runner(tmp_path: Path) -> None:
+    """Verify topk_spaced is wired through the orchestrator and keeps causal spaced peaks."""
+    video_dir = tmp_path / "videos"
+    cache_dir = tmp_path / "cache"
+    video_dir.mkdir()
+    cache_dir.mkdir()
+    _write_synthetic_mp4(video_dir / "00953.mp4", n_frames=20, fps=2.0)
+    ts = [i * 0.5 for i in range(20)]
+    embs = np.zeros((20, 2), dtype=np.float32)
+    embs[:, 0] = 1.0
+    embs[2] = np.array([0.0, 1.0], dtype=np.float32)   # t=1.0s peak
+    embs[10] = np.array([0.2, 0.98], dtype=np.float32)  # t=5.0s second peak
+    embs[10] /= np.linalg.norm(embs[10])
+    _write_synthetic_cache(cache_dir / "953.pt", embs, ts, t_q_max=9.5)
+
+    csv_path = tmp_path / "spaced.csv"
+    pd.DataFrame([
+        {"question_id": "q1", "video_name": "953", "question": "Where is the exit?", "answer0": "Left", "type": "navigation", "start-time/s": 9.0},
+    ]).to_csv(csv_path, index=False)
+
+    class MockQwenRunner:
+        def generate(self, frames, question: str, prompt_mode: str = "blind_aware", max_new_tokens: int = 64) -> tuple[str, float]:
+            return "Left", 0.05
+
+    stats = run_experiment.run_experiment(
+        csv_path=csv_path,
+        video_dir=video_dir,
+        cache_dir=cache_dir,
+        out_jsonl=tmp_path / "spaced.jsonl",
+        strategy="topk_spaced",
+        n_frames=4,
+        min_gap=2.0,
+        runner=MockQwenRunner(),
+        text_encoder=lambda qs: {q: np.array([0.0, 1.0], dtype=np.float32) for q in qs},
+    )
+    rec = json.loads((tmp_path / "spaced.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    assert stats["processed"] == 1 and stats["errors"] == 0
+    assert rec["strategy"] == "topk_spaced"
+    assert rec["n_frames"] == 4
+    assert 1.0 in rec["selected_timestamps"]
+    assert max(rec["selected_timestamps"]) <= 9.0 + 1e-6
+    assert all(rec["selected_timestamps"][i] < rec["selected_timestamps"][i + 1] for i in range(3))
+
+
+def test_plot_results_writes_figures_and_summary(tmp_path: Path) -> None:
+    """Synthetic judged JSONL files produce category plots, budget curves, and a Markdown table."""
+    from my_project.src import plot_results
+
+    def _write_pair(strategy: str, n_frames: int, yes_flags: list[bool], latency: float) -> None:
+        pred_path = tmp_path / f"eval_subset_{strategy}_n{n_frames}.jsonl"
+        eval_path = tmp_path / f"eval_subset_{strategy}_n{n_frames}_eval.jsonl"
+        preds, evals = [], []
+        cats = ["navigation", "safety warnings", "information reading", "tool use"]
+        for i, yes in enumerate(yes_flags):
+            qid = f"q{i}"
+            preds.append({
+                "question_id": qid, "strategy": strategy, "n_frames": n_frames,
+                "latency_s": latency, "prediction": "x", "pred": "x",
+            })
+            evals.append({
+                "question_id": qid, "category": cats[i % len(cats)],
+                "judge_pred": "yes" if yes else "no", "judge_score": 5 if yes else 1,
+            })
+        pred_path.write_text("\n".join(json.dumps(r) for r in preds) + "\n", encoding="utf-8")
+        eval_path.write_text("\n".join(json.dumps(r) for r in evals) + "\n", encoding="utf-8")
+
+    _write_pair("q_frame", 1, [True, False, False, True], 0.4)
+    _write_pair("uniform", 8, [True, False, True, False], 1.1)
+    _write_pair("topk_spaced", 8, [True, True, True, False], 1.2)
+    _write_pair("uniform", 16, [True, True, True, False], 1.8)
+    _write_pair("adaptive", 16, [True, True, False, True], 1.9)
+
+    paths = plot_results.generate_all(tmp_path)
+    assert (tmp_path / "figures" / "accuracy_by_category_n8.png").is_file()
+    assert (tmp_path / "figures" / "accuracy_by_category_n16.png").is_file()
+    assert (tmp_path / "figures" / "accuracy_latency_vs_n.png").is_file()
+    summary = (tmp_path / "summary_table.md").read_text(encoding="utf-8")
+    assert "topk_spaced" in summary and "Saved vs uniform" in summary
+    assert "adaptive" in summary
+    assert paths["summary_table"].is_file()

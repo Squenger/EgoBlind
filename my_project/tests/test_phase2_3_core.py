@@ -47,7 +47,7 @@ def test_compute_confidence_uniform_peaked_and_edge_cases() -> None:
 
 @pytest.mark.parametrize("strategy", samplers.STRATEGIES)
 def test_all_strategies_long_video_causality_and_monotonicity(strategy: str) -> None:
-    """All 5 strategies enforce ts <= t_q, strict chronological order, and no duplicates."""
+    """All public strategies enforce ts <= t_q, strict chronological order, and no duplicates."""
     ts = np.arange(0.0, 20.0, 0.5)  # 40 frames (0.0s .. 19.5s); future frames > t_q=14.0 exist.
     t_q = 14.0
     scores = np.linspace(0.05, 0.20, len(ts))
@@ -115,6 +115,72 @@ def test_hybrid_spacing_overlap_and_short_duration_fallback() -> None:
     res_short = samplers.select_frames(short_ts, t_q=2.0, strategy="hybrid", n_frames=6, scores=short_scores, k1=4, k2=2, min_gap=2.0)
     assert len(res_short.indices) == 6
     assert all(res_short.timestamps[i] < res_short.timestamps[i + 1] for i in range(len(res_short.timestamps) - 1))
+
+
+def test_topk_spaced_enforces_min_gap_and_short_video_fallback() -> None:
+    """topk_spaced keeps >= min_gap peaks, then fills greedily when the causal span is short."""
+    ts = np.arange(0.0, 15.0, 0.5)
+    scores = np.zeros(len(ts))
+    scores[4] = 0.99   # t=2.0s
+    scores[5] = 0.98   # t=2.5s, within 2.0s of the first peak
+    scores[14] = 0.90  # t=7.0s
+    scores[22] = 0.85  # t=11.0s
+    scores[28] = 0.80  # t=14.0s
+
+    res = samplers.select_frames(ts, t_q=14.5, strategy="topk_spaced", n_frames=4, scores=scores, min_gap=2.0)
+    assert res.indices == [4, 14, 22, 28]
+    assert 5 not in res.indices
+    assert all(res.timestamps[i] < res.timestamps[i + 1] for i in range(len(res.timestamps) - 1))
+
+    short_ts = np.arange(0.0, 2.0, 0.25)
+    short_scores = np.linspace(0.1, 0.9, len(short_ts))
+    res_short = samplers.select_frames(
+        short_ts, t_q=2.0, strategy="topk_spaced", n_frames=6, scores=short_scores, min_gap=2.0
+    )
+    assert len(res_short.indices) == 6
+    assert max(res_short.timestamps) <= 2.0 + samplers.CAUSAL_EPS
+
+
+def test_siglip_tau_recalibration_avoids_permanent_adaptive_fallback() -> None:
+    """Tight SigLIP-like margins stay near-uniform at tau=0.1; tau=0.01 restores a usable switch."""
+    ts = np.arange(0.0, 15.0, 0.5)
+    typical = np.full(len(ts), 0.20)
+    typical[5] = 0.2216  # median-scale SigLIP margin m ≈ 0.0216
+    _, h_loose, margin = samplers.compute_confidence(typical, tau=0.1)
+    _, h_tight, _ = samplers.compute_confidence(typical, tau=samplers.DEFAULT_TAU)
+    assert math.isclose(margin, 0.0216, abs_tol=1e-9)
+    assert h_loose > 0.99
+    assert h_tight < h_loose
+
+    peaked = np.full(len(ts), 0.20)
+    peaked[5] = 0.24  # margin=0.04, above the SigLIP median
+    res_old = samplers.select_frames(
+        ts, t_q=14.5, strategy="adaptive", n_frames=8, scores=typical, tau=0.1, entropy_thresh=0.90
+    )
+    res_new = samplers.select_frames(
+        ts,
+        t_q=14.5,
+        strategy="adaptive",
+        n_frames=8,
+        scores=peaked,
+        tau=samplers.DEFAULT_TAU,
+        entropy_thresh=0.90,
+        margin_thresh=samplers.DEFAULT_MARGIN_THRESH,
+    )
+    res_low_margin = samplers.select_frames(
+        ts,
+        t_q=14.5,
+        strategy="adaptive",
+        n_frames=8,
+        scores=typical,
+        tau=samplers.DEFAULT_TAU,
+        entropy_thresh=0.90,
+        margin_thresh=samplers.DEFAULT_MARGIN_THRESH,
+    )
+    assert res_old.used_fallback is True
+    assert res_new.used_fallback is False
+    assert 5 in res_new.indices
+    assert res_low_margin.used_fallback is True
 
 
 def test_adaptive_switches_between_recent_fallback_and_hybrid() -> None:
