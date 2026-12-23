@@ -48,53 +48,53 @@ QUESTION_FORM_CLASSES: tuple[str, ...] = (
     "What",
     "Is/Are/Can/Do/Does/Did",
     "How",
-    "Autre",
+    "Other",
 )
 _AUX_STARTERS = frozenset({"is", "are", "can", "do", "does", "did"})
 _FIRST_WORD_RE = re.compile(r"[A-Za-z]+")
 
-DEFAULT_IMAGES_DIR: Path = _ROOT / "images" / "Partie 2.2 - VideoRouter"
+DEFAULT_IMAGES_DIR: Path = _ROOT / "images" / "Part 2.2 - VideoRouter"
 
 FIGURE_FILES: dict[str, str] = {
-    "discriminants_n8": "Figure 1a - Choix du sampling par VideoRouter sur les cas discriminants (Budget N=8).png",
-    "discriminants_n16": "Figure 1b - Choix du sampling par VideoRouter sur les cas discriminants (Budget N=16).png",
-    "accuracy_overview": "Figure 2 - Précision globale VideoRouter vs baselines et routeurs a priori (N=8 et N=16).png",
-    "category_breakdown": "Figure 3 - Précision par catégorie EgoBlind pour VideoRouter (N=8 et N=16).png",
+    "discriminants_n8": "Figure 1a - VideoRouter Sampling Choice on Discriminant Cases (Budget N=8).png",
+    "discriminants_n16": "Figure 1b - VideoRouter Sampling Choice on Discriminant Cases (Budget N=16).png",
+    "accuracy_overview": "Figure 2 - Overall Accuracy of VideoRouter vs Baselines and Prior Routers (N=8 and N=16).png",
+    "category_breakdown": "Figure 3 - Per-Category EgoBlind Accuracy for VideoRouter (N=8 and N=16).png",
 }
 
 BASELINE_LABELS: dict[str, str] = {
-    "q_frame_n1": "Image unique à tQ (Q-Frame, N=1)",
-    "uniform_n8": "Échantillonnage Uniforme (N=8)",
-    "uniform_n16": "Échantillonnage Uniforme (N=16)",
-    "hybrid_n8": "Hybride 6+2 (N=8)",
-    "hybrid_n16": "Hybride 12+4 (N=16)",
-    "topk_spaced_n8": "Top-K Espacé (N=8)",
-    "topk_spaced_n16": "Top-K Espacé (N=16)",
+    "q_frame_n1": "Single Frame at tQ (Q-Frame, N=1)",
+    "uniform_n8": "Uniform Sampling (N=8)",
+    "uniform_n16": "Uniform Sampling (N=16)",
+    "hybrid_n8": "Hybrid 6+2 (N=8)",
+    "hybrid_n16": "Hybrid 12+4 (N=16)",
+    "topk_spaced_n8": "Top-K Spaced (N=8)",
+    "topk_spaced_n16": "Top-K Spaced (N=16)",
 }
 BRANCH_LABELS: dict[tuple[str, int], str] = {
-    ("hybrid", 8): "Hybride 6+2 (N=8)",
-    ("hybrid", 16): "Hybride 12+4 (N=16)",
-    ("topk_spaced", 8): "Top-K Espacé (N=8)",
-    ("topk_spaced", 16): "Top-K Espacé (N=16)",
+    ("hybrid", 8): "Hybrid 6+2 (N=8)",
+    ("hybrid", 16): "Hybrid 12+4 (N=16)",
+    ("topk_spaced", 8): "Top-K Spaced (N=8)",
+    ("topk_spaced", 16): "Top-K Spaced (N=16)",
 }
 METHOD_LABELS_MULTILINE: dict[str, str] = {
-    "oracle": "Oracle (choix parfait)",
-    "videorouter": "VideoRouter\nVérification visuelle Qwen2.5-VL-7B-Instruct",
-    "qform": "Routeur par forme de question\n(CV 5-fold, 0 GPU)",
-    "text_05b": "Routeur Texte (Partie 2.1)\nQwen2.5-0.5B-Instruct",
-    "vision_3b": "Routeur Vision + Texte (Partie 2.1)\nQwen2.5-VL-3B-Instruct (image à tQ)",
+    "oracle": "Oracle (perfect choice)",
+    "videorouter": "VideoRouter\nVisual Verifier — Qwen2.5-VL-7B-Instruct",
+    "qform": "Question-Form Router\n(5-fold CV, 0 GPU)",
+    "text_05b": "Text Router (Part 2.1)\nQwen2.5-0.5B-Instruct",
+    "vision_3b": "Vision + Text Router (Part 2.1)\nQwen2.5-VL-3B-Instruct (frame at tQ)",
 }
 METHOD_LABELS_INLINE: dict[str, str] = {
-    "videorouter": "VideoRouter — Vérification visuelle Qwen2.5-VL-7B-Instruct",
-    "qform": "Routeur par forme de question (CV 5-fold, 0 GPU)",
-    "text_05b": "Routeur Texte — Qwen2.5-0.5B-Instruct (Partie 2.1)",
-    "vision_3b": "Routeur Vision + Texte — Qwen2.5-VL-3B-Instruct (Partie 2.1)",
+    "videorouter": "VideoRouter — Visual Verifier Qwen2.5-VL-7B-Instruct",
+    "qform": "Question-Form Router (5-fold CV, 0 GPU)",
+    "text_05b": "Text Router — Qwen2.5-0.5B-Instruct (Part 2.1)",
+    "vision_3b": "Vision + Text Router — Qwen2.5-VL-3B-Instruct (Part 2.1)",
 }
-CAT_LABELS_FR: dict[str, str] = {
+CAT_LABELS: dict[str, str] = {
     "GLOBAL": "Global",
     "navigation": "Navigation",
-    "safety warnings": "Avertissements\nde sécurité",
-    "information reading": "Lecture\nd'informations",
+    "safety warnings": "Safety\nWarnings",
+    "information reading": "Information\nReading",
 }
 
 GOOD_COLOR = "#2E8B57"
@@ -115,8 +115,8 @@ def _safe_div(num: float, den: float) -> float:
     return (num / den) if den else 0.0
 
 
-def _fr_pct(val: float, digits: int = 1) -> str:
-    return f"{100.0 * val:.{digits}f} %".replace(".", ",")
+def _pct(val: float, digits: int = 1) -> str:
+    return f"{100.0 * val:.{digits}f}%"
 
 
 def _apply_report_style() -> None:
@@ -141,7 +141,7 @@ def classify_question_form(question: str) -> str:
     """Bucket a question by its leading English word (zero GPU heuristic)."""
     m = _FIRST_WORD_RE.search(str(question or ""))
     if not m:
-        return "Autre"
+        return "Other"
     w = m.group(0).lower()
     if w == "where":
         return "Where"
@@ -151,7 +151,7 @@ def classify_question_form(question: str) -> str:
         return "Is/Are/Can/Do/Does/Did"
     if w == "how":
         return "How"
-    return "Autre"
+    return "Other"
 
 
 def make_stratified_folds(
@@ -585,7 +585,7 @@ def _plot_discriminant_figure(metrics: dict[str, Any], budget: int, out_path: Pa
             if bad_pct > 0.0:
                 ax.barh(y, bad_pct, left=good_pct, height=0.44, color=BAD_COLOR, edgecolor="white", linewidth=0.8)
 
-            score_txt = f"{good}/{n_disc} ({_fr_pct(good_rate, 1)})"
+            score_txt = f"{good}/{n_disc} ({_pct(good_rate, 1)})"
             if good_pct >= 28.0:
                 ax.text(good_pct / 2.0, y, score_txt, va="center", ha="center", color="white", fontweight="bold", fontsize=10.2)
             else:
@@ -594,7 +594,7 @@ def _plot_discriminant_figure(metrics: dict[str, Any], budget: int, out_path: Pa
                     color="#1F2937", fontweight="bold", fontsize=9.8,
                     bbox={"boxstyle": "round,pad=0.2", "facecolor": "white", "edgecolor": "none", "alpha": 0.9},
                 )
-            ax.text(1.0, y + 0.34, f"Image tQ : {tn}/{n_qf}  |  Historique : {tp}/{n_mf}", va="center", ha="left", fontsize=9.3, color="#4A5568")
+            ax.text(1.0, y + 0.34, f"Frame tQ: {tn}/{n_qf}  |  History: {tp}/{n_mf}", va="center", ha="left", fontsize=9.3, color="#4A5568")
 
         ax.axvline(50.0, color="#4A5568", ls="--", lw=1.4, zorder=4)
         ax.set_yticks(y_pos)
@@ -602,22 +602,22 @@ def _plot_discriminant_figure(metrics: dict[str, Any], budget: int, out_path: Pa
         ax.set_ylim(len(row_labels) - 0.30, -0.55)
         ax.set_xlim(0.0, 102.0)
         ax.set_xticks([0, 25, 50, 75, 100])
-        ax.set_xticklabels(["0 %", "25 %", "50 %", "75 %", "100 %"])
-        ax.set_xlabel("Part des cas discriminants (%)")
+        ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"])
+        ax.set_xlabel("Share of discriminant cases (%)")
         ax.set_title(
-            f"Image unique à tQ vs {BRANCH_LABELS[(branch, budget)]}\nN = {n_disc} cas discriminants",
+            f"Single Frame at tQ vs {BRANCH_LABELS[(branch, budget)]}\nN = {n_disc} discriminant cases",
             fontweight="bold", pad=12,
         )
 
     handles = [
-        Patch(facecolor=GOOD_COLOR, label="Bon sampling choisi"),
-        Patch(facecolor=BAD_COLOR, label="Mauvais sampling choisi"),
-        Line2D([0], [0], color="#4A5568", ls="--", lw=1.4, label="Hasard (50 %)"),
+        Patch(facecolor=GOOD_COLOR, label="Good sampling chosen"),
+        Patch(facecolor=BAD_COLOR, label="Wrong sampling chosen"),
+        Line2D([0], [0], color="#4A5568", ls="--", lw=1.4, label="Chance (50%)"),
     ]
     fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.58, 0.87), ncol=3, frameon=True, edgecolor="#CBD5E1")
     fig.suptitle(
-        "Choix du sampling par VideoRouter sur les cas discriminants\n"
-        f"(Budget N = {budget} — Vérification visuelle a posteriori sans entraînement)",
+        "VideoRouter Sampling Choice on Discriminant Cases\n"
+        f"(Budget N = {budget} — Training-free post-hoc visual verification)",
         fontsize=13.5, fontweight="bold", y=0.97,
     )
     fig.savefig(out_path, dpi=300, bbox_inches="tight", facecolor="white")
@@ -674,7 +674,7 @@ def _plot_accuracy_overview(metrics: dict[str, Any], out_path: Path) -> Path:
             if ht:
                 bar.set_hatch(ht)
                 bar.set_edgecolor("#1F2937")
-            ax.text(v + 0.7, bar.get_y() + bar.get_height() / 2.0, _fr_pct(v / 100.0, 2), va="center", ha="left", fontsize=9.2, fontweight="bold", color="#1F2937")
+            ax.text(v + 0.7, bar.get_y() + bar.get_height() / 2.0, _pct(v / 100.0, 2), va="center", ha="left", fontsize=9.2, fontweight="bold", color="#1F2937")
 
         if n_base > 0:
             ax.axhline(n_base - 0.5, color="#CBD5E1", lw=1.2)
@@ -682,19 +682,19 @@ def _plot_accuracy_overview(metrics: dict[str, Any], out_path: Path) -> Path:
         qf_acc = blk["baselines"]["q_frame_n1"]["categories"]["GLOBAL"]["accuracy"]
         oracle_vals = [v["discriminant"]["oracle_acc"] for v in blk["videorouter"].values()]
         or_best = max(oracle_vals) if oracle_vals else qf_acc
-        ax.axvline(100.0 * qf_acc, color="#475569", ls="--", lw=1.3, label=f"Image unique à tQ ({_fr_pct(qf_acc, 2)})")
-        ax.axvline(100.0 * or_best, color="#1E8449", ls="--", lw=1.4, label=f"Oracle ({_fr_pct(or_best, 2)})")
+        ax.axvline(100.0 * qf_acc, color="#475569", ls="--", lw=1.3, label=f"Single Frame at tQ ({_pct(qf_acc, 2)})")
+        ax.axvline(100.0 * or_best, color="#1E8449", ls="--", lw=1.4, label=f"Oracle ({_pct(or_best, 2)})")
 
         ax.set_yticks(y_pos)
         ax.set_yticklabels(labels, fontsize=8.8)
         ax.invert_yaxis()
         ax.set_xlim(0.0, max(82.0, 100.0 * or_best + 10.0))
-        ax.set_xlabel("Précision globale (%)")
+        ax.set_xlabel("Overall accuracy (%)")
         ax.set_title(f"Budget N = {n_val}", fontweight="bold", pad=10)
         ax.legend(loc="upper center", bbox_to_anchor=(0.45, -0.11), ncol=1, frameon=True, edgecolor="#CBD5E1", fontsize=9.3)
 
     fig.suptitle(
-        f"Précision globale VideoRouter vs baselines et routeurs a priori (N = {metrics['alignment']['n_aligned']} questions alignées)",
+        f"Overall Accuracy of VideoRouter vs Baselines and Prior Routers (N = {metrics['alignment']['n_aligned']} aligned questions)",
         fontsize=13.5, fontweight="bold", y=0.97,
     )
     fig.savefig(out_path, dpi=300, bbox_inches="tight", facecolor="white")
@@ -723,27 +723,27 @@ def _plot_category_breakdown(metrics: dict[str, Any], out_path: Path) -> Path:
         vr_cats = vr_entry["categories"] if vr_entry is not None else mf_cats
 
         series = [
-            ("Image unique à tQ (Q-Frame, N=1)", [100.0 * qf_cats.get(c, {}).get("accuracy", 0.0) for c in cat_keys], METHOD_COLORS["q_frame_n1"]),
+            ("Single Frame at tQ (Q-Frame, N=1)", [100.0 * qf_cats.get(c, {}).get("accuracy", 0.0) for c in cat_keys], METHOD_COLORS["q_frame_n1"]),
             (BASELINE_LABELS[best_rid], [100.0 * mf_cats.get(c, {}).get("accuracy", 0.0) for c in cat_keys], METHOD_COLORS[best_br]),
             ("VideoRouter — Qwen2.5-VL-7B-Instruct", [100.0 * vr_cats.get(c, {}).get("accuracy", 0.0) for c in cat_keys], METHOD_COLORS["videorouter"]),
         ]
         for j, (lbl, ys, clr) in enumerate(series):
             bars = ax.bar(x + (j - 1) * width, ys, width=width, color=clr, edgecolor="white", linewidth=0.8, label=lbl)
             for b, v in zip(bars, ys):
-                ax.text(b.get_x() + b.get_width() / 2.0, v + 1.0, f"{v:.1f}".replace(".", ","), ha="center", va="bottom", fontsize=8.4, color="#1F2937")
+                ax.text(b.get_x() + b.get_width() / 2.0, v + 1.0, f"{v:.1f}", ha="center", va="bottom", fontsize=8.4, color="#1F2937")
 
         ax.set_xticks(x)
-        ax.set_xticklabels([CAT_LABELS_FR[c] for c in cat_keys], fontsize=10.0)
+        ax.set_xticklabels([CAT_LABELS[c] for c in cat_keys], fontsize=10.0)
         ax.set_ylim(0.0, 95.0)
         ax.grid(axis="x", visible=False)
         ax.set_axisbelow(True)
         if i == 0:
-            ax.set_ylabel("Précision (%)")
+            ax.set_ylabel("Accuracy (%)")
         ax.set_title(f"Budget N = {n_val} — {BASELINE_LABELS[best_rid]}", fontweight="bold", pad=10)
         ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=1, frameon=True, edgecolor="#CBD5E1", fontsize=9.0)
 
     fig.suptitle(
-        "Précision par catégorie EgoBlind pour VideoRouter (N=8 et N=16)",
+        "Per-Category EgoBlind Accuracy for VideoRouter (N=8 and N=16)",
         fontsize=13.5, fontweight="bold", y=0.96,
     )
     fig.savefig(out_path, dpi=300, bbox_inches="tight", facecolor="white")
@@ -854,7 +854,7 @@ def write_report_md(metrics: dict[str, Any], out_path: Path) -> Path:
         "",
         "## 5. Discriminant Cases (`qf_only` vs `mf_only`)",
         "",
-        "| Method | n_disc (qf/mf) | Oracle | Disc. Acc | Image tQ | Historique | F1 (HIST) |",
+        "| Method | n_disc (qf/mf) | Oracle | Disc. Acc | Frame tQ | History | F1 (HIST) |",
         "|---|---:|---:|---:|---:|---:|---:|",
     ])
     for n_val in BUDGETS:

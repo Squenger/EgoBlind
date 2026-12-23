@@ -357,30 +357,30 @@ def format_report_markdown(report: dict[str, Any]) -> str:
     g = report["global"]
     c = g["confusion"]
     lines = [
-        "# Phase 2.1 — Calibration Humaine vs Juge Gemini (EgoBlind)",
+        "# Phase 2.1 — Human vs Gemini Judge Calibration (EgoBlind)",
         "",
-        f"Échantillon annoté à l'aveugle : **{report['n_annotated']} / {report['total_sample']}**.",
+        f"Blind-annotated sample: **{report['n_annotated']} / {report['total_sample']}**.",
         "",
-        "## Métriques globales",
+        "## Global Metrics",
         "",
-        "| Métrique | Valeur |",
+        "| Metric | Value |",
         "|---|---:|",
-        f"| Accord brut (Humain vs Gemini) | {100.0 * g['agreement']:.1f}% ({c['human_yes_judge_yes'] + c['human_no_judge_no']}/{g['n']}) |",
-        f"| Kappa de Cohen ($\\kappa$) | {g['kappa']:.3f} |",
-        f"| Taux de faux positifs Gemini (`Gemini=yes`, `Humain=no`) | {100.0 * g['gemini_fp_rate']:.1f}% ({g['gemini_fp_count']}/{g['human_no']}) |",
-        f"| Taux de faux négatifs Gemini (`Gemini=no`, `Humain=yes`) | {100.0 * g['gemini_fn_rate']:.1f}% ({g['gemini_fn_count']}/{g['human_yes']}) |",
+        f"| Raw agreement (Human vs Gemini) | {100.0 * g['agreement']:.1f}% ({c['human_yes_judge_yes'] + c['human_no_judge_no']}/{g['n']}) |",
+        f"| Cohen's Kappa ($\\kappa$) | {g['kappa']:.3f} |",
+        f"| Gemini false positive rate (`Gemini=yes`, `Human=no`) | {100.0 * g['gemini_fp_rate']:.1f}% ({g['gemini_fp_count']}/{g['human_no']}) |",
+        f"| Gemini false negative rate (`Gemini=no`, `Human=yes`) | {100.0 * g['gemini_fn_rate']:.1f}% ({g['gemini_fn_count']}/{g['human_yes']}) |",
         "",
-        "## Matrice de confusion 2×2",
+        "## 2×2 Confusion Matrix",
         "",
-        "| Humain \\ Gemini | Gemini = yes | Gemini = no | Total |",
+        "| Human \\ Gemini | Gemini = yes | Gemini = no | Total |",
         "|---|---:|---:|---:|",
-        f"| **Humain = yes** | {c['human_yes_judge_yes']} | {c['human_yes_judge_no']} | {g['human_yes']} |",
-        f"| **Humain = no** | {c['human_no_judge_yes']} | {c['human_no_judge_no']} | {g['human_no']} |",
+        f"| **Human = yes** | {c['human_yes_judge_yes']} | {c['human_yes_judge_no']} | {g['human_yes']} |",
+        f"| **Human = no** | {c['human_no_judge_yes']} | {c['human_no_judge_no']} | {g['human_no']} |",
         f"| **Total** | {g['gemini_yes']} | {g['gemini_no']} | {g['n']} |",
         "",
-        "## Détail par catégorie EgoBlind",
+        "## Breakdown by EgoBlind Category",
         "",
-        "| Catégorie | N | Accord | $\\kappa$ | FP Gemini | FN Gemini |",
+        "| Category | N | Agreement | $\\kappa$ | Gemini FP | Gemini FN |",
         "|---|---:|---:|---:|---:|---:|",
     ]
     for cat, m in report["by_category"].items():
@@ -391,9 +391,9 @@ def format_report_markdown(report: dict[str, Any]) -> str:
         )
     lines.extend([
         "",
-        "## Détail par stratégie",
+        "## Breakdown by Strategy",
         "",
-        "| Stratégie | N | Accord | $\\kappa$ | FP Gemini | FN Gemini |",
+        "| Strategy | N | Agreement | $\\kappa$ | Gemini FP | Gemini FN |",
         "|---|---:|---:|---:|---:|---:|",
     ])
     for strat, m in report["by_strategy"].items():
@@ -420,11 +420,11 @@ def export_calibration_report(out_dir: Path) -> dict[str, Any]:
 
 
 _HTML_PAGE = """<!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EgoBlind — Calibration Humaine (Aveugle)</title>
+<title>EgoBlind — Blind Human Calibration</title>
 <style>
   :root { --bg:#f6f7f9; --card:#fff; --ink:#111827; --muted:#6b7280; --border:#e5e7eb;
           --yes:#15803d; --yes-bg:#dcfce7; --no:#b91c1c; --no-bg:#fee2e2; --accent:#2563eb; }
@@ -475,7 +475,7 @@ _HTML_PAGE = """<!DOCTYPE html>
 <body>
 <div class="wrap">
   <div class="progress-row">
-    <span id="status-text">Chargement…</span>
+    <span id="status-text">Loading…</span>
     <span id="counter">0 / 0</span>
   </div>
   <div class="bar"><div class="bar-fill" id="bar-fill" style="width:0%"></div></div>
@@ -511,7 +511,7 @@ async function submitChoice(choice) {
       body: JSON.stringify({ item_id: item.item_id, human_pred: choice })
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Erreur serveur");
+    if (!res.ok) throw new Error(data.error || "Server error");
     state.annotations = data.annotations;
     state.report = data.report || null;
     const nextUn = state.items.findIndex((it, i) => i > state.idx && !state.annotations[it.item_id]);
@@ -519,7 +519,7 @@ async function submitChoice(choice) {
     else if (state.idx + 1 < state.items.length && Object.keys(state.annotations).length < state.items.length) state.idx += 1;
     else state.idx = state.items.length;
   } catch (err) {
-    alert("Échec de sauvegarde : " + err.message);
+    alert("Save failed: " + err.message);
   } finally {
     state.busy = false;
     render();
@@ -540,34 +540,34 @@ function renderReport() {
     `<td>${m.gemini_fn_count}/${m.human_yes} (${pct(m.gemini_fn_rate)})</td></tr>`
   ).join("");
   return `
-    <span class="badge">Calibration terminée</span>
-    <h2 style="margin:0 0 6px">Résultats Humain vs Gemini (${r.n_annotated}/${r.total_sample})</h2>
-    <div style="font-size:13px;color:var(--muted)">Exporté dans <code>calibration_report.md</code> et <code>calibration_report.json</code>.</div>
+    <span class="badge">Calibration complete</span>
+    <h2 style="margin:0 0 6px">Human vs Gemini Results (${r.n_annotated}/${r.total_sample})</h2>
+    <div style="font-size:13px;color:var(--muted)">Exported to <code>calibration_report.md</code> and <code>calibration_report.json</code>.</div>
     <div class="kpis">
-      <div class="kpi"><div class="kpi-lbl">Accord brut</div><div class="kpi-val">${pct(g.agreement)}</div></div>
-      <div class="kpi"><div class="kpi-lbl">Kappa de Cohen</div><div class="kpi-val">${g.kappa.toFixed(3)}</div></div>
-      <div class="kpi"><div class="kpi-lbl">FP Gemini (H=no, G=yes)</div><div class="kpi-val">${pct(g.gemini_fp_rate)}</div></div>
-      <div class="kpi"><div class="kpi-lbl">FN Gemini (H=yes, G=no)</div><div class="kpi-val">${pct(g.gemini_fn_rate)}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Raw agreement</div><div class="kpi-val">${pct(g.agreement)}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Cohen's Kappa</div><div class="kpi-val">${g.kappa.toFixed(3)}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Gemini FP (H=no, G=yes)</div><div class="kpi-val">${pct(g.gemini_fp_rate)}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Gemini FN (H=yes, G=no)</div><div class="kpi-val">${pct(g.gemini_fn_rate)}</div></div>
     </div>
-    <div class="label">Matrice de confusion 2×2</div>
+    <div class="label">2×2 Confusion Matrix</div>
     <table>
-      <tr><th>Humain \\ Gemini</th><th>Gemini = yes</th><th>Gemini = no</th><th>Total</th></tr>
-      <tr><td><strong>Humain = yes</strong></td><td>${c.human_yes_judge_yes}</td><td>${c.human_yes_judge_no}</td><td>${g.human_yes}</td></tr>
-      <tr><td><strong>Humain = no</strong></td><td>${c.human_no_judge_yes}</td><td>${c.human_no_judge_no}</td><td>${g.human_no}</td></tr>
+      <tr><th>Human \\ Gemini</th><th>Gemini = yes</th><th>Gemini = no</th><th>Total</th></tr>
+      <tr><td><strong>Human = yes</strong></td><td>${c.human_yes_judge_yes}</td><td>${c.human_yes_judge_no}</td><td>${g.human_yes}</td></tr>
+      <tr><td><strong>Human = no</strong></td><td>${c.human_no_judge_yes}</td><td>${c.human_no_judge_no}</td><td>${g.human_no}</td></tr>
       <tr><td><strong>Total</strong></td><td>${g.gemini_yes}</td><td>${g.gemini_no}</td><td>${g.n}</td></tr>
     </table>
-    <div class="label">Par catégorie</div>
+    <div class="label">By category</div>
     <table>
-      <tr><th>Catégorie</th><th>N</th><th>Accord</th><th>&kappa;</th><th>FP Gemini</th><th>FN Gemini</th></tr>
+      <tr><th>Category</th><th>N</th><th>Agreement</th><th>&kappa;</th><th>Gemini FP</th><th>Gemini FN</th></tr>
       ${rows(r.by_category)}
     </table>
-    <div class="label">Par stratégie</div>
+    <div class="label">By strategy</div>
     <table>
-      <tr><th>Stratégie</th><th>N</th><th>Accord</th><th>&kappa;</th><th>FP Gemini</th><th>FN Gemini</th></tr>
+      <tr><th>Strategy</th><th>N</th><th>Agreement</th><th>&kappa;</th><th>Gemini FP</th><th>Gemini FN</th></tr>
       ${rows(r.by_strategy)}
     </table>
     <div class="actions">
-      <button class="btn-back" onclick="goBack()">&larr; Revenir à la dernière carte (U / Backspace)</button>
+      <button class="btn-back" onclick="goBack()">&larr; Back to last card (U / Backspace)</button>
     </div>`;
 }
 
@@ -577,31 +577,31 @@ function render() {
   document.getElementById("bar-fill").style.width = total ? (100 * done / total) + "%" : "0%";
   const app = document.getElementById("app");
   if (state.idx >= total && state.report) {
-    document.getElementById("status-text").textContent = "Terminé — rapport généré";
+    document.getElementById("status-text").textContent = "Done — report generated";
     document.getElementById("counter").textContent = `${done} / ${total}`;
     app.innerHTML = renderReport();
     return;
   }
   const item = state.items[state.idx];
   const saved = state.annotations[item.item_id];
-  document.getElementById("status-text").textContent = `Carte ${state.idx + 1} (${done} annotées)`;
+  document.getElementById("status-text").textContent = `Card ${state.idx + 1} (${done} annotated)`;
   document.getElementById("counter").textContent = `${state.idx + 1} / ${total}`;
   const gtHtml = item.gt_answers.length
     ? item.gt_answers.map(a => `<li>${esc(a)}</li>`).join("")
-    : "<li><em>(aucune réponse GT)</em></li>";
+    : "<li><em>(no GT answer)</em></li>";
   app.innerHTML = `
     <span class="badge">${esc(item.category)}</span>
     <div class="label">Question</div>
     <div class="question">${esc(item.question)}</div>
-    <div class="label">Réponses humaines (GT)</div>
+    <div class="label">Human answers (GT)</div>
     <ul class="gt">${gtHtml}</ul>
-    <div class="label">Prédiction Qwen2.5-VL-7B</div>
-    <div class="pred-box">${esc(item.prediction || "(vide)")}</div>
-    <div class="rule">Règle EgoBlind (Table 14) : même sens factuel (synonymes / paraphrases acceptés) = <strong>OUI</strong> · faux / contradictoire / hors-sujet = <strong>NON</strong>.</div>
+    <div class="label">Qwen2.5-VL-7B prediction</div>
+    <div class="pred-box">${esc(item.prediction || "(empty)")}</div>
+    <div class="rule">EgoBlind rule (Table 14): same factual meaning (synonyms / paraphrases accepted) = <strong>YES</strong> · wrong / contradictory / off-topic = <strong>NO</strong>.</div>
     <div class="actions">
-      <button class="btn-back" onclick="goBack()" ${state.idx === 0 ? "disabled" : ""}>&larr; Retour <span class="kbd">U / ⌫</span></button>
-      <button class="btn-no ${saved === "no" ? "saved-tag" : ""}" onclick="submitChoice('no')">NON <span class="kbd">N / &larr;</span></button>
-      <button class="btn-yes ${saved === "yes" ? "saved-tag" : ""}" onclick="submitChoice('yes')">OUI <span class="kbd">Y / &rarr;</span></button>
+      <button class="btn-back" onclick="goBack()" ${state.idx === 0 ? "disabled" : ""}>&larr; Back <span class="kbd">U / ⌫</span></button>
+      <button class="btn-no ${saved === "no" ? "saved-tag" : ""}" onclick="submitChoice('no')">NO <span class="kbd">N / &larr;</span></button>
+      <button class="btn-yes ${saved === "yes" ? "saved-tag" : ""}" onclick="submitChoice('yes')">YES <span class="kbd">Y / &rarr;</span></button>
     </div>`;
 }
 

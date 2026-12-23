@@ -205,8 +205,8 @@ def test_load_last_causal_frame_strict_causality(tmp_path: Path) -> None:
 def test_replay_alignment_isobudget_discriminants_and_cli(tmp_path: Path) -> None:
     exp_dir, router_dir, eval_csv = _build_fixture(tmp_path)
     out_dir = tmp_path / "out"
-    images_dir = tmp_path / "repo" / "images" / "Partie 2 - Routeur"
-    drive_images_dir = tmp_path / "drive" / "images" / "Partie 2 - Routeur"
+    images_dir = tmp_path / "repo" / "images" / "Part 2 - Router"
+    drive_images_dir = tmp_path / "drive" / "images" / "Part 2 - Router"
 
     er.main([
         "--exp_dir", str(exp_dir),
@@ -302,7 +302,8 @@ def test_static_constraints_and_notebook_06() -> None:
 
     # Permanent project figure convention recorded in AGENTS.md.
     agents_md = (_ROOT / "AGENTS.md").read_text(encoding="utf-8")
-    assert "## 3. Figures prêtes pour le rapport et dossier `images/`" in agents_md
+    assert "## 3. Report-Ready Figures and `images/` Directory" in agents_md
+    assert "English-only project" in agents_md
 
     # Few-shot examples must stay strictly outside eval_subset.csv.
     with (_ROOT / "my_project/splits/eval_subset.csv").open("r", encoding="utf-8") as f:
@@ -322,7 +323,7 @@ def test_static_constraints_and_notebook_06() -> None:
     assert "assert torch.cuda.is_available()" not in cell1_src
 
     cell4_src = "".join(code_cells[3]["source"])
-    for token in ("--images_dir", "--drive_images_dir", "Partie 2 - Routeur", *er.FIGURE_FILES.values()):
+    for token in ("--images_dir", "--drive_images_dir", "Part 2 - Router", *er.FIGURE_FILES.values()):
         assert token in cell4_src
 
     joined = "\n".join("".join(c["source"]) for c in code_cells)
