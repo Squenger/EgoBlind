@@ -302,7 +302,7 @@ def test_static_constraints_and_notebook_06() -> None:
 
     # Permanent project figure convention recorded in AGENTS.md.
     agents_md = (_ROOT / "AGENTS.md").read_text(encoding="utf-8")
-    assert "## Convention permanente — Figures et dossier images/" in agents_md
+    assert "## 3. Figures prêtes pour le rapport et dossier `images/`" in agents_md
 
     # Few-shot examples must stay strictly outside eval_subset.csv.
     with (_ROOT / "my_project/splits/eval_subset.csv").open("r", encoding="utf-8") as f:
