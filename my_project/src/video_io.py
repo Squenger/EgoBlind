@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 import numpy as np
 import pandas as pd
+from PIL import Image
 try:
     from decord import VideoReader, cpu
 except ImportError:  # Allow path-indexing helpers on macOS/CPU setups without decord.
@@ -160,6 +161,64 @@ def check_coverage(video_dir: Path, csv_path: Path, index: dict[str, Path] | Non
     unique_ids = sorted(pd.read_csv(csv_path)["video_name"].astype(str).unique())
     missing = [vid for vid in unique_ids if resolve_video_path(video_dir, vid, index=idx) is None]
     return {"found": len(unique_ids) - len(missing), "total": len(unique_ids), "missing": missing}
+
+
+def load_last_causal_frame(video_path: str | Path, t_q: float) -> tuple[Image.Image, float]:
+    """Decode only the latest strictly causal RGB frame (`pts <= t_q + 1e-6`)."""
+    path = Path(video_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Video file not found: {path}")
+    t_q_f = float(t_q)
+
+    decord_err: Exception | None = None
+    if VideoReader is not None and cpu is not None:
+        try:
+            vr = VideoReader(str(path), ctx=cpu(0))
+            n = len(vr)
+            if n == 0:
+                raise RuntimeError(f"Empty video (0 frames): {path}")
+            try:
+                pts = np.asarray(vr.get_frame_timestamp(np.arange(n))[:, 0], dtype=np.float64)
+            except Exception:
+                fps = float(vr.get_avg_fps())
+                if fps <= 0:
+                    raise RuntimeError(f"Invalid FPS ({fps}) in {path}")
+                pts = np.arange(n, dtype=np.float64) / fps
+            valid = np.flatnonzero(pts <= t_q_f + _CAUSAL_EPS)
+            if len(valid) == 0:
+                raise RuntimeError(f"No video frames at or before t_q={t_q_f:.3f}s in {path}")
+            idx = int(valid[-1])
+            frame_ts = float(pts[idx])
+            assert frame_ts <= t_q_f + _CAUSAL_EPS, f"Causality violation: {frame_ts} > {t_q_f}"
+            return Image.fromarray(vr[idx].asnumpy()).convert("RGB"), frame_ts
+        except Exception as exc:
+            decord_err = exc
+
+    import cv2
+
+    cap = cv2.VideoCapture(str(path))
+    if not cap.isOpened():
+        cap.release()
+        raise RuntimeError(f"cv2.VideoCapture could not open {path} (decord: {decord_err})")
+    try:
+        fps = float(cap.get(cv2.CAP_PROP_FPS))
+        n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        if fps <= 0 or n <= 0:
+            raise RuntimeError(f"Invalid video metadata (fps={fps}, n={n}) for {path}")
+        pts = np.arange(n, dtype=np.float64) / fps
+        valid = np.flatnonzero(pts <= t_q_f + _CAUSAL_EPS)
+        if len(valid) == 0:
+            raise RuntimeError(f"No video frames at or before t_q={t_q_f:.3f}s in {path}")
+        idx = int(valid[-1])
+        frame_ts = float(pts[idx])
+        assert frame_ts <= t_q_f + _CAUSAL_EPS, f"Causality violation: {frame_ts} > {t_q_f}"
+        cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+        ok, bgr = cap.read()
+        if not ok or bgr is None:
+            raise RuntimeError(f"cv2 failed to decode frame {idx} of {path}")
+        return Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)).convert("RGB"), frame_ts
+    finally:
+        cap.release()
 
 
 def main() -> None:
