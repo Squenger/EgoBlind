@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 import json
 from pathlib import Path
+import shutil
 import sys
 from typing import Any
 
@@ -14,6 +15,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 import numpy as np
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -23,7 +26,6 @@ if str(_ROOT) not in sys.path:
 from my_project.src.analyze_phase41 import (
     CAT_SHORT,
     MAJOR_CATS,
-    _apply_style,
     _clean_json,
     _paired_mcnemar,
     _subset_stats,
@@ -38,11 +40,76 @@ BUDGETS: tuple[int, ...] = (8, 16)
 # Strict policy: never route uniform or oxford_topk.
 REPLAY_BRANCHES: tuple[str, ...] = ("hybrid", "topk_spaced")
 THRESHOLDS: tuple[float, ...] = tuple(round(0.05 * i, 2) for i in range(1, 20))
-MODE_COLORS: dict[str, str] = {
-    "text_05b": "#e67e22",
-    "text_3b": "#2980b9",
-    "vision_3b": "#27ae60",
+DEFAULT_IMAGES_DIR: Path = _ROOT / "images" / "Partie 2 - Routeur"
+
+FIGURE_FILES: dict[str, str] = {
+    "discriminants_n8": "Figure 1a - Choix du sampling sur les cas discriminants (Budget N=8).png",
+    "discriminants_n16": "Figure 1b - Choix du sampling sur les cas discriminants (Budget N=16).png",
+    "accuracy_overview": "Figure 2 - Précision globale des routeurs vs baselines (N=8 et N=16).png",
+    "threshold_sweep": "Figure 3 - Précision selon le nombre moyen d'images (balayage du seuil).png",
+    "probability_dist": "Figure 4 - Distribution des probabilités de routage vers l'historique.png",
 }
+
+ROUTER_LABELS_INLINE: dict[str, str] = {
+    "text_05b": "Routeur Texte — Qwen2.5-0.5B-Instruct",
+    "text_3b": "Routeur Texte — Qwen2.5-VL-3B-Instruct (sans image)",
+    "vision_3b": "Routeur Vision + Texte — Qwen2.5-VL-3B-Instruct (image à tQ)",
+}
+ROUTER_LABELS_MULTILINE: dict[str, str] = {
+    "text_05b": "Routeur Texte\nQwen2.5-0.5B-Instruct",
+    "text_3b": "Routeur Texte (sans image)\nQwen2.5-VL-3B-Instruct",
+    "vision_3b": "Routeur Vision + Texte (image à tQ)\nQwen2.5-VL-3B-Instruct",
+}
+BASELINE_LABELS: dict[str, str] = {
+    "q_frame_n1": "Image unique à tQ (Q-Frame, N=1)",
+    "uniform_n8": "Échantillonnage Uniforme (N=8)",
+    "uniform_n16": "Échantillonnage Uniforme (N=16)",
+    "hybrid_n8": "Hybride 6+2 (N=8)",
+    "hybrid_n16": "Hybride 12+4 (N=16)",
+    "topk_spaced_n8": "Top-K Espacé (N=8)",
+    "topk_spaced_n16": "Top-K Espacé (N=16)",
+}
+BRANCH_LABELS: dict[tuple[str, int], str] = {
+    ("hybrid", 8): "Hybride 6+2 (N=8)",
+    ("hybrid", 16): "Hybride 12+4 (N=16)",
+    ("topk_spaced", 8): "Top-K Espacé (N=8)",
+    ("topk_spaced", 16): "Top-K Espacé (N=16)",
+}
+
+# Colorblind-friendly palette (Okabe-Ito inspired) + sober green/red for binary choices.
+MODE_COLORS: dict[str, str] = {
+    "text_05b": "#E69F00",
+    "text_3b": "#0072B2",
+    "vision_3b": "#009E73",
+}
+GOOD_COLOR = "#2E8B57"
+BAD_COLOR = "#D9534F"
+
+
+def _fr_pct(val: float, digits: int = 1) -> str:
+    return f"{100.0 * val:.{digits}f} %".replace(".", ",")
+
+
+def _fr_dec(val: float, digits: int = 2) -> str:
+    return f"{val:.{digits}f}".replace(".", ",")
+
+
+def _apply_report_style() -> None:
+    plt.rcParams.update({
+        "figure.facecolor": "white",
+        "axes.facecolor": "white",
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.grid": True,
+        "grid.alpha": 0.22,
+        "grid.linestyle": "--",
+        "font.size": 11,
+        "axes.titlesize": 12.5,
+        "axes.labelsize": 11.5,
+        "xtick.labelsize": 10.5,
+        "ytick.labelsize": 10.5,
+        "legend.fontsize": 10,
+    })
 
 
 def _safe_div(num: float, den: float) -> float:
@@ -315,11 +382,104 @@ def _router_diagnostics(
     return out
 
 
-def plot_fig1_accuracy(metrics: dict[str, Any], out_path: Path) -> Path:
-    """Two-panel (N=8, N=16) comparison: Baselines vs Routers vs Oracle."""
-    _apply_style()
-    fig, axes = plt.subplots(1, 2, figsize=(13.6, 5.4), sharey=True, constrained_layout=True)
+def plot_discriminant_choices(metrics: dict[str, Any], budget: int, out_path: Path) -> Path:
+    """Horizontal 100% stacked bars on discriminant questions (Oracle + routers)."""
+    _apply_report_style()
     modes = metrics["alignment"]["modes_loaded"]
+    blk = metrics["blocks"][f"N={budget}"]
+    fig, axes = plt.subplots(1, 2, figsize=(16.5, 6.8), sharey=True)
+    fig.subplots_adjust(left=0.22, right=0.98, top=0.73, bottom=0.14, wspace=0.10)
+
+    row_labels = ["Oracle (choix parfait)"] + [ROUTER_LABELS_MULTILINE[m] for m in modes]
+    y_pos = np.arange(len(row_labels))
+
+    for ax, branch in zip(axes, REPLAY_BRANCHES):
+        ref_disc = blk["routed"][modes[0]][branch]["discriminant"]
+        n_disc = int(ref_disc["n_discriminant"])
+        n_qf = int(ref_disc["n_qf_only"])
+        n_mf = int(ref_disc["n_mf_only"])
+
+        ax.grid(axis="y", visible=False)
+        ax.set_axisbelow(True)
+
+        rows: list[tuple[int, int, int]] = [(n_disc, n_qf, n_mf)]
+        for mode in modes:
+            ds = blk["routed"][mode][branch]["discriminant"]
+            rows.append((int(ds["tp"] + ds["tn"]), int(ds["tn"]), int(ds["tp"])))
+
+        for y, (good, tn, tp) in zip(y_pos, rows):
+            good_rate = _safe_div(good, n_disc)
+            good_pct = 100.0 * good_rate
+            bad_pct = 100.0 - good_pct
+
+            ax.barh(y, good_pct, height=0.44, color=GOOD_COLOR, edgecolor="white", linewidth=0.8)
+            if bad_pct > 0.0:
+                ax.barh(y, bad_pct, left=good_pct, height=0.44, color=BAD_COLOR, edgecolor="white", linewidth=0.8)
+
+            score_txt = f"{good}/{n_disc} ({_fr_pct(good_rate, 1)})"
+            if good_pct >= 28.0:
+                ax.text(good_pct / 2.0, y, score_txt, va="center", ha="center", color="white", fontweight="bold", fontsize=10.5)
+            else:
+                ax.text(
+                    min(good_pct + 2.0, 98.0),
+                    y,
+                    score_txt,
+                    va="center",
+                    ha="left",
+                    color="#1F2937",
+                    fontweight="bold",
+                    fontsize=10.0,
+                    bbox={"boxstyle": "round,pad=0.2", "facecolor": "white", "edgecolor": "none", "alpha": 0.9},
+                )
+
+            detail_txt = f"Image tQ : {tn}/{n_qf}  |  Historique : {tp}/{n_mf}"
+            ax.text(1.0, y + 0.34, detail_txt, va="center", ha="left", fontsize=9.5, color="#4A5568")
+
+        ax.axvline(50.0, color="#4A5568", ls="--", lw=1.4, zorder=4)
+        ax.set_yticks(y_pos)
+        ax.set_yticklabels(row_labels, fontsize=10.5)
+        ax.set_ylim(len(row_labels) - 0.30, -0.55)
+        ax.set_xlim(0.0, 102.0)
+        ax.set_xticks([0, 25, 50, 75, 100])
+        ax.set_xticklabels(["0 %", "25 %", "50 %", "75 %", "100 %"])
+        ax.set_xlabel("Part des cas discriminants (%)")
+        ax.set_title(
+            f"Image unique à tQ vs {BRANCH_LABELS[(branch, budget)]}\nN = {n_disc} cas discriminants",
+            fontweight="bold",
+            pad=12,
+        )
+
+    handles = [
+        Patch(facecolor=GOOD_COLOR, label="Bon sampling choisi"),
+        Patch(facecolor=BAD_COLOR, label="Mauvais sampling choisi"),
+        Line2D([0], [0], color="#4A5568", ls="--", lw=1.4, label="Hasard (50 %)"),
+    ]
+    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.56, 0.87), ncol=3, frameon=True, edgecolor="#CBD5E1")
+    fig.suptitle(
+        "Dans combien de cas le routeur choisit-il le bon sampling lorsque les deux méthodes divergent ?\n"
+        f"(Budget N = {budget} — Seuil par défaut = 0,50)",
+        fontsize=13.5,
+        fontweight="bold",
+        y=0.98,
+    )
+    fig.savefig(out_path, dpi=300, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    return out_path
+
+
+def plot_accuracy_overview(metrics: dict[str, Any], out_path: Path) -> Path:
+    """Two-panel horizontal bar chart comparing baselines, routers, and Oracle ceilings."""
+    _apply_report_style()
+    modes = metrics["alignment"]["modes_loaded"]
+    fig, axes = plt.subplots(1, 2, figsize=(16.5, 7.8))
+    fig.subplots_adjust(left=0.25, right=0.98, top=0.86, bottom=0.22, wspace=0.58)
+
+    base_colors = {
+        "q_frame_n1": "#64748B",
+        "uniform": "#94A3B8",
+        "hybrid": "#334155",
+        "topk_spaced": "#1E3A5F",
+    }
 
     for ax, n_val in zip(axes, BUDGETS):
         blk = metrics["blocks"][f"N={n_val}"]
@@ -328,159 +488,223 @@ def plot_fig1_accuracy(metrics: dict[str, Any], out_path: Path) -> Path:
         colors: list[str] = []
         hatches: list[str | None] = []
 
-        for rid, lbl, clr in [
-            ("q_frame_n1", "q_frame\n(N=1)", "#7f8c8d"),
-            (f"uniform_n{n_val}", f"uniform\n(N={n_val})", "#95a5a6"),
-            (f"hybrid_n{n_val}", f"hybrid\n(N={n_val})", "#2c3e50"),
-            (f"topk_spaced_n{n_val}", f"topk_sp\n(N={n_val})", "#34495e"),
-        ]:
+        for rid, clr_key in (
+            ("q_frame_n1", "q_frame_n1"),
+            (f"uniform_n{n_val}", "uniform"),
+            (f"hybrid_n{n_val}", "hybrid"),
+            (f"topk_spaced_n{n_val}", "topk_spaced"),
+        ):
             if rid in blk["baselines"]:
-                labels.append(lbl)
+                labels.append(BASELINE_LABELS[rid])
                 vals.append(100.0 * blk["baselines"][rid]["categories"]["GLOBAL"]["accuracy"])
-                colors.append(clr)
+                colors.append(base_colors[clr_key])
                 hatches.append(None)
 
+        n_base = len(labels)
         for mode in modes:
-            for br, br_lbl, ht in (("hybrid", "hyb", None), ("topk_spaced", "sp", "//")):
+            for br, ht in (("hybrid", None), ("topk_spaced", "//")):
                 rep = blk["routed"][mode][br]
-                labels.append(f"{mode}\n+{br_lbl}")
+                labels.append(f"{ROUTER_LABELS_INLINE[mode]}\n+ {BRANCH_LABELS[(br, n_val)]}")
                 vals.append(100.0 * rep["categories"]["GLOBAL"]["accuracy"])
-                colors.append(MODE_COLORS.get(mode, "#8e44ad"))
+                colors.append(MODE_COLORS.get(mode, "#7B1FA2"))
                 hatches.append(ht)
 
-        x = np.arange(len(labels))
-        bars = ax.bar(x, vals, width=0.72, color=colors, edgecolor="white")
+        y_pos = np.arange(len(labels))
+        ax.grid(axis="y", visible=False)
+        ax.set_axisbelow(True)
+        bars = ax.barh(y_pos, vals, height=0.66, color=colors, edgecolor="white", linewidth=0.8)
         for bar, ht, v in zip(bars, hatches, vals):
             if ht:
                 bar.set_hatch(ht)
-                bar.set_edgecolor("#1b2631")
-            ax.text(bar.get_x() + bar.get_width() / 2.0, v + 0.8, f"{v:.1f}", ha="center", va="bottom", fontsize=7.5)
+                bar.set_edgecolor("#1F2937")
+            ax.text(v + 0.7, bar.get_y() + bar.get_height() / 2.0, _fr_pct(v / 100.0, 2), va="center", ha="left", fontsize=9.8, fontweight="bold", color="#1F2937")
 
-        first_mode = modes[0]
-        or_hyb = 100.0 * blk["routed"][first_mode]["hybrid"]["discriminant"]["oracle_acc"]
-        or_sp = 100.0 * blk["routed"][first_mode]["topk_spaced"]["discriminant"]["oracle_acc"]
-        ax.axhline(or_hyb, color="#196f3d", ls="--", lw=1.3, label=f"Oracle(qf+hyb) {or_hyb:.2f}%")
-        ax.axhline(or_sp, color="#1f618d", ls=":", lw=1.4, label=f"Oracle(qf+sp) {or_sp:.2f}%")
-        ax.axvline(3.5, color="#bdc3c7", ls="-", lw=1.0)
-        ax.set_xticks(x)
-        ax.set_xticklabels(labels, fontsize=7.8)
-        ax.set_ylim(0, max(82.0, or_hyb + 8.0, or_sp + 8.0))
-        ax.set_title(f"Iso-Budget Block N={n_val}", fontweight="bold")
-        ax.legend(loc="lower right", fontsize=7.8, frameon=True)
+        if n_base > 0:
+            ax.axhline(n_base - 0.5, color="#CBD5E1", lw=1.2)
 
-    axes[0].set_ylabel("Judge Accuracy [%]")
+        qf_acc = blk["baselines"]["q_frame_n1"]["categories"]["GLOBAL"]["accuracy"]
+        or_hyb = blk["routed"][modes[0]]["hybrid"]["discriminant"]["oracle_acc"]
+        or_sp = blk["routed"][modes[0]]["topk_spaced"]["discriminant"]["oracle_acc"]
+        ax.axvline(100.0 * qf_acc, color="#475569", ls="--", lw=1.3, label=f"Image unique à tQ ({_fr_pct(qf_acc, 2)})")
+        ax.axvline(100.0 * or_hyb, color="#1E8449", ls="--", lw=1.4, label=f"Oracle — {BRANCH_LABELS[('hybrid', n_val)]} ({_fr_pct(or_hyb, 2)})")
+        ax.axvline(100.0 * or_sp, color="#1F618D", ls=":", lw=1.6, label=f"Oracle — {BRANCH_LABELS[('topk_spaced', n_val)]} ({_fr_pct(or_sp, 2)})")
+
+        ax.set_yticks(y_pos)
+        ax.set_yticklabels(labels, fontsize=9.3)
+        ax.invert_yaxis()
+        ax.set_xlim(0.0, max(82.0, 100.0 * or_hyb + 10.0, 100.0 * or_sp + 10.0))
+        ax.set_xlabel("Précision globale (%)")
+        ax.set_title(f"Budget N = {n_val}", fontweight="bold", pad=10)
+        ax.legend(loc="upper center", bbox_to_anchor=(0.45, -0.12), ncol=1, frameon=True, edgecolor="#CBD5E1", fontsize=9.3)
+
     fig.suptitle(
-        f"Part 2 — Training-Free Router Replay vs Baselines & Oracle (N={metrics['alignment']['n_aligned']} aligned)",
-        fontsize=12.5,
+        f"Précision globale des routeurs vs baselines et Oracle\n"
+        f"(N = {metrics['alignment']['n_aligned']} questions alignées — Seuil par défaut = 0,50)",
+        fontsize=13.5,
         fontweight="bold",
+        y=0.97,
     )
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    fig.savefig(out_path, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     return out_path
 
 
-def plot_fig2_threshold_sweep(metrics: dict[str, Any], out_path: Path) -> Path:
-    """2x2 grid: Accuracy vs avg frames across p_history threshold sweep (0.05..0.95)."""
-    _apply_style()
-    fig, axes = plt.subplots(2, 2, figsize=(12.6, 8.6), constrained_layout=True)
+def plot_threshold_sweep(metrics: dict[str, Any], out_path: Path) -> Path:
+    """Two-panel threshold sweep (N=8 and N=16): global accuracy vs average frames."""
+    _apply_report_style()
     modes = metrics["alignment"]["modes_loaded"]
+    fig, axes = plt.subplots(1, 2, figsize=(15.5, 6.8), sharey=True)
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.83, bottom=0.27, wspace=0.12)
 
-    for row_i, branch in enumerate(REPLAY_BRANCHES):
-        for col_i, n_val in enumerate(BUDGETS):
-            ax = axes[row_i, col_i]
-            blk = metrics["blocks"][f"N={n_val}"]
-            qf_acc = 100.0 * blk["baselines"]["q_frame_n1"]["categories"]["GLOBAL"]["accuracy"]
-            br_acc = 100.0 * blk["baselines"][f"{branch}_n{n_val}"]["categories"]["GLOBAL"]["accuracy"]
-            uni_rid = f"uniform_n{n_val}"
-            if uni_rid in blk["baselines"]:
-                uni_acc = 100.0 * blk["baselines"][uni_rid]["categories"]["GLOBAL"]["accuracy"]
-                ax.scatter([n_val], [uni_acc], color="#7f8c8d", marker="s", s=55, zorder=5, label=f"uniform N={n_val}")
+    for ax, n_val in zip(axes, BUDGETS):
+        blk = metrics["blocks"][f"N={n_val}"]
+        qf_acc = 100.0 * blk["baselines"]["q_frame_n1"]["categories"]["GLOBAL"]["accuracy"]
+        ax.scatter([1.0], [qf_acc], color="#334155", marker="D", s=70, zorder=6)
 
-            ax.scatter([1.0], [qf_acc], color="#2c3e50", marker="D", s=55, zorder=6, label="q_frame N=1")
-            ax.scatter([n_val], [br_acc], color="#17202a", marker="^", s=65, zorder=6, label=f"{branch} N={n_val}")
-            or_acc = 100.0 * blk["routed"][modes[0]][branch]["discriminant"]["oracle_acc"]
-            ax.axhline(or_acc, color="#8e44ad", ls="--", lw=1.1, label=f"Oracle ({or_acc:.1f}%)")
+        uni_rid = f"uniform_n{n_val}"
+        if uni_rid in blk["baselines"]:
+            uni_acc = 100.0 * blk["baselines"][uni_rid]["categories"]["GLOBAL"]["accuracy"]
+            ax.scatter([float(n_val)], [uni_acc], color="#94A3B8", marker="s", s=70, zorder=5)
 
-            for mode in modes:
-                pts = metrics["threshold_sweep"][f"N={n_val}"][mode][branch]["points"]
+        hyb_acc = 100.0 * blk["baselines"][f"hybrid_n{n_val}"]["categories"]["GLOBAL"]["accuracy"]
+        sp_acc = 100.0 * blk["baselines"][f"topk_spaced_n{n_val}"]["categories"]["GLOBAL"]["accuracy"]
+        ax.scatter([float(n_val)], [hyb_acc], color="#1E8449", marker="^", s=85, zorder=6)
+        ax.scatter([float(n_val)], [sp_acc], color="#1F618D", marker="v", s=85, zorder=6)
+
+        or_max = max(
+            100.0 * blk["routed"][modes[0]][br]["discriminant"]["oracle_acc"]
+            for br in REPLAY_BRANCHES
+        )
+        ax.axhline(or_max, color="#6B21A8", ls="--", lw=1.3, zorder=2)
+
+        for mode in modes:
+            clr = MODE_COLORS.get(mode, "#7B1FA2")
+            for br, ls in (("hybrid", "-"), ("topk_spaced", "--")):
+                pts = metrics["threshold_sweep"][f"N={n_val}"][mode][br]["points"]
                 xs = [p["avg_frames"] for p in pts]
                 ys = [100.0 * p["accuracy"] for p in pts]
-                clr = MODE_COLORS.get(mode, "#8e44ad")
-                ax.plot(xs, ys, "-o", lw=1.8, ms=3.5, color=clr, label=mode)
+                ax.plot(xs, ys, ls=ls, marker="o", ms=3.5, lw=2.0, color=clr, zorder=4)
                 p05 = next((p for p in pts if abs(p["threshold"] - 0.5) < 1e-6), None)
                 if p05 is not None:
-                    ax.scatter([p05["avg_frames"]], [100.0 * p05["accuracy"]], color=clr, marker="*", s=140, edgecolor="black", zorder=7)
+                    ax.scatter([p05["avg_frames"]], [100.0 * p05["accuracy"]], color=clr, marker="*", s=180, edgecolor="black", linewidth=0.8, zorder=7)
 
-            ax.set_title(f"q_frame + {branch} (N={n_val})", fontweight="bold")
-            ax.set_xlabel("Average frames per question")
-            ax.set_ylabel("Judge Accuracy [%]")
-            ax.set_xlim(0.7, n_val + 0.5)
-            ax.legend(fontsize=7.3, frameon=True, loc="best")
+        if "text_3b" in modes:
+            best_pt = max(
+                (metrics["threshold_sweep"][f"N={n_val}"]["text_3b"][br]["best_posthoc"] for br in REPLAY_BRANCHES),
+                key=lambda p: (p["accuracy"], -p["avg_frames"]),
+            )
+            bx, by = best_pt["avg_frames"], 100.0 * best_pt["accuracy"]
+            offset_x = 0.65 if bx < n_val * 0.55 else -0.65
+            ha = "left" if offset_x > 0 else "right"
+            ax.annotate(
+                f"Max Qwen2.5-VL-3B texte\n{_fr_pct(best_pt['accuracy'], 1)} (seuil {_fr_dec(best_pt['threshold'])}, post-hoc)",
+                xy=(bx, by),
+                xytext=(np.clip(bx + offset_x, 1.1, n_val - 0.2), min(by + 3.2, or_max - 1.2)),
+                fontsize=9.2,
+                fontweight="bold",
+                color=MODE_COLORS["text_3b"],
+                ha=ha,
+                bbox={"boxstyle": "round,pad=0.25", "facecolor": "white", "edgecolor": MODE_COLORS["text_3b"], "alpha": 0.92},
+                arrowprops={"arrowstyle": "->", "color": MODE_COLORS["text_3b"], "lw": 1.2},
+                zorder=8,
+            )
 
-    fig.suptitle("Part 2 — Threshold Sensitivity (p_history in [0.05, 0.95], ★ = default 0.50)", fontsize=12.5, fontweight="bold")
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        ax.set_xlim(0.7, n_val + 0.6)
+        ax.set_ylim(max(30.0, min(qf_acc, hyb_acc, sp_acc) - 8.0), or_max + 4.5)
+        ax.set_xlabel("Nombre moyen d'images par question")
+        ax.set_title(
+            f"Budget N = {n_val} — {BRANCH_LABELS[('hybrid', n_val)].replace(f' (N={n_val})', '')} et Top-K Espacé",
+            fontweight="bold",
+            pad=10,
+        )
+
+    axes[0].set_ylabel("Précision globale (%)")
+
+    legend_handles = [
+        Line2D([0], [0], color=MODE_COLORS[m], lw=2.2, label=ROUTER_LABELS_INLINE[m])
+        for m in modes
+    ] + [
+        Line2D([0], [0], color="#334155", ls="-", lw=2.0, label="Branche Hybride"),
+        Line2D([0], [0], color="#334155", ls="--", lw=2.0, label="Branche Top-K Espacé"),
+        Line2D([0], [0], color="#334155", marker="*", ms=11, lw=0, markeredgecolor="black", label="Seuil par défaut (0,50)"),
+        Line2D([0], [0], color="#334155", marker="D", ms=7, lw=0, label="Image unique à tQ (N=1)"),
+        Line2D([0], [0], color="#94A3B8", marker="s", ms=7, lw=0, label="Échantillonnage Uniforme (N)"),
+        Line2D([0], [0], color="#6B21A8", ls="--", lw=1.4, label="Oracle maximal"),
+    ]
+    fig.legend(
+        handles=legend_handles,
+        loc="lower center",
+        bbox_to_anchor=(0.52, 0.01),
+        ncol=3,
+        frameon=True,
+        edgecolor="#CBD5E1",
+        fontsize=9.6,
+    )
+    fig.suptitle(
+        "Précision globale selon le nombre moyen d'images (balayage du seuil sur P(Historique) de 0,05 à 0,95)",
+        fontsize=13.5,
+        fontweight="bold",
+        y=0.96,
+    )
+    fig.savefig(out_path, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     return out_path
 
 
-def plot_fig3_discriminants(
-    runs: dict[str, dict[tuple[str, str, str], dict[str, Any]]],
+def plot_probability_distributions(
     routers: dict[str, dict[tuple[str, str, str], dict[str, Any]]],
     keys: Sequence[tuple[str, str, str]],
     metrics: dict[str, Any],
     out_path: Path,
 ) -> Path:
-    """Top: discriminant accuracy & recalls per router; Bottom: p_history histograms for qf_only vs mf_only."""
-    _apply_style()
+    """Three-panel histogram of predicted P(Historique) across all aligned questions."""
+    _apply_report_style()
     modes = list(routers.keys())
-    fig = plt.figure(figsize=(13.2, 8.2), constrained_layout=True)
-    gs = fig.add_gridspec(2, max(1, len(modes)), height_ratios=[1.1, 1.0])
+    fig, axes = plt.subplots(1, len(modes), figsize=(15.5, 5.0), sharey=True, squeeze=False)
+    ax_list = axes[0]
+    fig.subplots_adjust(left=0.06, right=0.98, top=0.77, bottom=0.16, wspace=0.12)
+    bins = np.linspace(0.0, 1.0, 21)
 
-    ax_top = fig.add_subplot(gs[0, :])
-    configs = [(m, 8, "hybrid", f"{m}\n(hyb N=8)") for m in modes] + [(m, 16, "topk_spaced", f"{m}\n(sp N=16)") for m in modes]
-    x = np.arange(len(configs))
-    w = 0.25
-    disc_acc = [100.0 * metrics["blocks"][f"N={n}"]["routed"][m][br]["discriminant"]["discriminant_accuracy"] for m, n, br, _ in configs]
-    rec_qf = [100.0 * metrics["blocks"][f"N={n}"]["routed"][m][br]["discriminant"]["recent_recall"] for m, n, br, _ in configs]
-    rec_mf = [100.0 * metrics["blocks"][f"N={n}"]["routed"][m][br]["discriminant"]["history_recall"] for m, n, br, _ in configs]
+    max_count = 1
+    hists: dict[str, np.ndarray] = {}
+    for mode in modes:
+        vals = [float(routers[mode][k]["p_history"]) for k in keys]
+        counts, _ = np.histogram(vals, bins=bins)
+        hists[mode] = counts
+        max_count = max(max_count, int(np.max(counts)))
 
-    for offset, vals, lbl, clr in [
-        (-w, disc_acc, "Discriminant Acc", "#2c3e50"),
-        (0.0, rec_qf, "qf_only Recall (RECENT)", "#7f8c8d"),
-        (w, rec_mf, "mf_only Recall (HISTORY)", "#27ae60"),
-    ]:
-        bars = ax_top.bar(x + offset, vals, width=w, label=lbl, color=clr, edgecolor="white")
-        for bar, v in zip(bars, vals):
-            ax_top.text(bar.get_x() + bar.get_width() / 2.0, v + 1.0, f"{v:.1f}", ha="center", va="bottom", fontsize=7.2)
+    for i, (ax, mode) in enumerate(zip(ax_list, modes)):
+        vals = [float(routers[mode][k]["p_history"]) for k in keys]
+        ax.hist(vals, bins=bins, color=MODE_COLORS.get(mode, "#7B1FA2"), alpha=0.82, edgecolor="white", linewidth=0.8)
+        ax.axvline(0.5, color="#C0392B", ls="--", lw=1.7, label="Seuil par défaut (0,50)")
+        hist_rate = float(metrics["router_diagnostics"][mode]["history_rate"])
+        badge = f"Historique : {_fr_pct(hist_rate, 1)}  |  Image unique à tQ : {_fr_pct(1.0 - hist_rate, 1)}"
+        ax.text(
+            0.5,
+            max_count * 1.15,
+            badge,
+            ha="center",
+            va="center",
+            fontsize=9.2,
+            color="#1F2937",
+            bbox={"boxstyle": "round,pad=0.3", "facecolor": "#F8FAFC", "edgecolor": "#CBD5E1"},
+        )
+        ax.set_ylim(0, max_count * 1.30)
+        ax.set_xlim(0.0, 1.0)
+        ax.set_xticks([0.0, 0.25, 0.5, 0.75, 1.0])
+        ax.set_xticklabels(["0,00", "0,25", "0,50", "0,75", "1,00"])
+        ax.set_xlabel("Probabilité prédite P(Historique)")
+        if i == 0:
+            ax.set_ylabel("Nombre de questions")
+        ax.set_title(ROUTER_LABELS_MULTILINE[mode], fontweight="bold", pad=10)
 
-    ax_top.axhline(50.0, color="#c0392b", ls="--", lw=1.0, label="Random 50%")
-    ax_top.set_xticks(x)
-    ax_top.set_xticklabels([c[3] for c in configs], fontsize=8.5)
-    ax_top.set_ylim(0, 112)
-    ax_top.set_ylabel("Score [%]")
-    ax_top.set_title("Discriminant Decisions (qf_only vs mf_only at threshold=0.50)", fontweight="bold")
-    ax_top.legend(ncol=4, fontsize=8.2, loc="upper center", bbox_to_anchor=(0.5, 1.02), frameon=True)
-
-    qf_recs = runs["q_frame_n1"]
-    mf_recs = runs["hybrid_n8"] if "hybrid_n8" in runs else runs["topk_spaced_n16"]
-    mf_name = "hybrid_n8" if "hybrid_n8" in runs else "topk_spaced_n16"
-    bins = np.linspace(0.0, 1.0, 13)
-    for col_i, mode in enumerate(modes):
-        ax = fig.add_subplot(gs[1, col_i])
-        rrecs = routers[mode]
-        p_qf = [float(rrecs[k]["p_history"]) for k in keys if qf_recs[k]["judge_ok"] and not mf_recs[k]["judge_ok"]]
-        p_mf = [float(rrecs[k]["p_history"]) for k in keys if not qf_recs[k]["judge_ok"] and mf_recs[k]["judge_ok"]]
-        ax.hist(p_qf, bins=bins, alpha=0.55, color="#7f8c8d", label=f"qf_only (n={len(p_qf)})")
-        ax.hist(p_mf, bins=bins, alpha=0.55, color=MODE_COLORS.get(mode, "#27ae60"), label=f"mf_only (n={len(p_mf)})")
-        ax.axvline(0.5, color="#c0392b", ls="--", lw=1.2)
-        ax.set_title(f"{mode} — p_history ({mf_name})", fontweight="bold", fontsize=9.5)
-        ax.set_xlabel("p_history")
-        if col_i == 0:
-            ax.set_ylabel("Count")
-        ax.legend(fontsize=7.8, frameon=True)
-
-    fig.suptitle("Part 2 — Discriminant Confusion & p_history Separation", fontsize=12.5, fontweight="bold")
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    fig.suptitle(
+        f"Distribution des probabilités de routage vers l'historique (N = {len(keys)} questions alignées, seuil = 0,50)",
+        fontsize=13.5,
+        fontweight="bold",
+        y=0.96,
+    )
+    fig.savefig(out_path, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     return out_path
 
@@ -621,11 +845,14 @@ def run_replay_eval(
     router_dir: Path,
     out_dir: Path,
     eval_csv: Path | None = None,
+    images_dir: Path | None = None,
+    drive_images_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Run full CPU replay evaluation, threshold sweep, 3 figures, JSON, and Markdown report."""
+    """Run full CPU replay evaluation, threshold sweep, 5 clean report figures, JSON, and Markdown report."""
     out_dir = Path(out_dir)
-    fig_dir = out_dir / "figures"
-    fig_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    img_dir = Path(images_dir) if images_dir is not None else DEFAULT_IMAGES_DIR
+    img_dir.mkdir(parents=True, exist_ok=True)
 
     loaded = load_and_align(exp_dir=exp_dir, router_dir=router_dir, eval_csv=eval_csv)
     runs = loaded["runs"]
@@ -659,13 +886,25 @@ def run_replay_eval(
         "blocks": blocks,
         "threshold_sweep": sweep,
     })
-    metrics["figures"] = {
-        "fig1_router_accuracy_n8_n16": str(plot_fig1_accuracy(metrics, fig_dir / "fig1_router_accuracy_n8_n16.png")),
-        "fig2_threshold_sweep": str(plot_fig2_threshold_sweep(metrics, fig_dir / "fig2_threshold_sweep.png")),
-        "fig3_discriminant_confusion": str(
-            plot_fig3_discriminants(runs, routers, keys, metrics, fig_dir / "fig3_discriminant_confusion.png")
-        ),
+
+    fig_paths = {
+        "discriminants_n8": plot_discriminant_choices(metrics, 8, img_dir / FIGURE_FILES["discriminants_n8"]),
+        "discriminants_n16": plot_discriminant_choices(metrics, 16, img_dir / FIGURE_FILES["discriminants_n16"]),
+        "accuracy_overview": plot_accuracy_overview(metrics, img_dir / FIGURE_FILES["accuracy_overview"]),
+        "threshold_sweep": plot_threshold_sweep(metrics, img_dir / FIGURE_FILES["threshold_sweep"]),
+        "probability_dist": plot_probability_distributions(routers, keys, metrics, img_dir / FIGURE_FILES["probability_dist"]),
     }
+    metrics["figures"] = {k: str(p) for k, p in fig_paths.items()}
+
+    if drive_images_dir is not None:
+        drv_dir = Path(drive_images_dir)
+        drv_dir.mkdir(parents=True, exist_ok=True)
+        copied: dict[str, str] = {}
+        for k, src in fig_paths.items():
+            dst = drv_dir / src.name
+            shutil.copy2(src, dst)
+            copied[k] = str(dst)
+        metrics["drive_figures"] = copied
 
     (out_dir / "part2_router_metrics.json").write_text(
         json.dumps(_clean_json(metrics), indent=2, ensure_ascii=False),
@@ -681,6 +920,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--router_dir", type=Path, default=Path("/content/drive/MyDrive/EgoBlind_data/experiments/router"))
     parser.add_argument("--out_dir", type=Path, default=Path("/content/drive/MyDrive/EgoBlind_data/outputs/part2_router"))
     parser.add_argument("--eval_csv", type=Path, default=Path("my_project/splits/eval_subset.csv"))
+    parser.add_argument("--images_dir", type=Path, default=DEFAULT_IMAGES_DIR)
+    parser.add_argument("--drive_images_dir", type=Path, default=None)
     return parser
 
 
@@ -692,10 +933,16 @@ def main(argv: Sequence[str] | None = None) -> None:
         router_dir=args.router_dir,
         out_dir=args.out_dir,
         eval_csv=eval_csv,
+        images_dir=args.images_dir,
+        drive_images_dir=args.drive_images_dir,
     )
     print(f"[DONE] Part 2 replay aligned N={metrics['alignment']['n_aligned']} -> {args.out_dir}")
     print(f"       Report : {args.out_dir / 'part2_router_report.md'}")
     print(f"       Metrics: {args.out_dir / 'part2_router_metrics.json'}")
+    for p in metrics["figures"].values():
+        print(f"       Figure : {p}")
+    for p in metrics.get("drive_figures", {}).values():
+        print(f"       Drive  : {p}")
 
 
 if __name__ == "__main__":

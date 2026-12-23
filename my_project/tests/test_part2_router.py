@@ -205,12 +205,16 @@ def test_load_last_causal_frame_strict_causality(tmp_path: Path) -> None:
 def test_replay_alignment_isobudget_discriminants_and_cli(tmp_path: Path) -> None:
     exp_dir, router_dir, eval_csv = _build_fixture(tmp_path)
     out_dir = tmp_path / "out"
+    images_dir = tmp_path / "repo" / "images" / "Partie 2 - Routeur"
+    drive_images_dir = tmp_path / "drive" / "images" / "Partie 2 - Routeur"
 
     er.main([
         "--exp_dir", str(exp_dir),
         "--router_dir", str(router_dir),
         "--out_dir", str(out_dir),
         "--eval_csv", str(eval_csv),
+        "--images_dir", str(images_dir),
+        "--drive_images_dir", str(drive_images_dir),
     ])
 
     metrics = json.loads((out_dir / "part2_router_metrics.json").read_text(encoding="utf-8"))
@@ -256,10 +260,17 @@ def test_replay_alignment_isobudget_discriminants_and_cli(tmp_path: Path) -> Non
     assert sw["points"][-1]["threshold"] == pytest.approx(0.95)
     assert sw["best_posthoc"]["label"] == "post-hoc"
 
-    # Exports and figures exist & are non-empty.
-    for fname in ("fig1_router_accuracy_n8_n16.png", "fig2_threshold_sweep.png", "fig3_discriminant_confusion.png"):
-        fpath = out_dir / "figures" / fname
-        assert fpath.is_file() and fpath.stat().st_size > 10_000
+    # All 5 clean PNGs exist in both images_dir and drive_images_dir, with no legacy underscore files.
+    assert not (out_dir / "figures").exists()
+    assert len(er.FIGURE_FILES) == 5
+    for fname in er.FIGURE_FILES.values():
+        assert "_" not in fname
+        repo_png = images_dir / fname
+        drive_png = drive_images_dir / fname
+        assert repo_png.is_file() and repo_png.stat().st_size > 10_000
+        assert drive_png.is_file() and drive_png.stat().st_size == repo_png.stat().st_size
+    assert not any(out_dir.rglob("fig[123]_*.png"))
+
     report = (out_dir / "part2_router_report.md").read_text(encoding="utf-8")
     assert "Iso-Budget Block N=8" in report
     assert "Iso-Budget Block N=16" in report
@@ -278,6 +289,21 @@ def test_static_constraints_and_notebook_06() -> None:
         ]
         assert not any(m.startswith(("torch", "transformers")) for m in top_imports)
 
+    # Zero underscores in centralized visual labels and figure filenames.
+    for mapping in (
+        er.FIGURE_FILES,
+        er.ROUTER_LABELS_INLINE,
+        er.ROUTER_LABELS_MULTILINE,
+        er.BASELINE_LABELS,
+        er.BRANCH_LABELS,
+    ):
+        for val in mapping.values():
+            assert "_" not in val, f"Underscore found in visual label/filename: {val!r}"
+
+    # Permanent project figure convention recorded in AGENTS.md.
+    agents_md = (_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "## Convention permanente — Figures et dossier images/" in agents_md
+
     # Few-shot examples must stay strictly outside eval_subset.csv.
     with (_ROOT / "my_project/splits/eval_subset.csv").open("r", encoding="utf-8") as f:
         eval_qs = [r["question"].lower() for r in csv.DictReader(f)]
@@ -290,6 +316,15 @@ def test_static_constraints_and_notebook_06() -> None:
     assert len(code_cells) == 4
     for cell in code_cells:
         ast.parse("".join(cell["source"]))
+
+    # Cell 1 must allow 100% CPU execution (no CUDA assert) so Cell 1 -> Cell 4 runs without GPU.
+    cell1_src = "".join(code_cells[0]["source"])
+    assert "assert torch.cuda.is_available()" not in cell1_src
+
+    cell4_src = "".join(code_cells[3]["source"])
+    for token in ("--images_dir", "--drive_images_dir", "Partie 2 - Routeur", *er.FIGURE_FILES.values()):
+        assert token in cell4_src
+
     joined = "\n".join("".join(c["source"]) for c in code_cells)
     for token in (
         'drive.mount("/content/drive")',
@@ -299,8 +334,5 @@ def test_static_constraints_and_notebook_06() -> None:
         "router_runner.py",
         "eval_router_replay.py",
         "part2_router_report.md",
-        "fig1_router_accuracy_n8_n16.png",
-        "fig2_threshold_sweep.png",
-        "fig3_discriminant_confusion.png",
     ):
         assert token in joined
