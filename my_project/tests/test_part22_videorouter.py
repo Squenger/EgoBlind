@@ -143,6 +143,14 @@ def _build_part1_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
 
 
 def test_score_ab_and_debiased_aggregation() -> None:
+    def _dummy_fwd(input_ids, use_cache=True, logits_to_keep=0):
+        return input_ids
+
+    assert vrr._build_forward_kwargs(_dummy_fwd) == {"use_cache": False, "logits_to_keep": 1}
+    assert vrr._build_forward_kwargs(lambda x: x) == {}
+    vrr._release_host_ram()
+    assert vrr._rss_gb() >= 0.0
+
     vocab = {0: "other", 1: "A", 2: "B"}
     # Pass 1: A=q_frame, B=hist -> strong HISTORY (B)
     p1 = vrr.score_ab_logits([0.0, 100.0, 102.0], id_a=1, id_b=2, decode_fn=lambda i: vocab[i])
@@ -264,7 +272,7 @@ def test_question_form_router_cv_leak_free(tmp_path: Path) -> None:
     for aux in ("Is", "Are", "Can", "Do", "Does", "Did"):
         assert evr.classify_question_form(f"{aux} there a step?") == "Is/Are/Can/Do/Does/Did"
     assert evr.classify_question_form("How do I swipe?") == "How"
-    assert evr.classify_question_form("Which way?") == "Autre"
+    assert evr.classify_question_form("Which way?") == "Other"
 
     exp_dir, _video_dir, _router_dir, eval_csv = _build_part1_fixture(tmp_path)
     eval_meta = p41.load_eval_csv(eval_csv)
@@ -297,8 +305,8 @@ def test_eval_videorouter_cli_figures_and_static_checks(tmp_path: Path) -> None:
     exp_dir, video_dir, router_dir, eval_csv = _build_part1_fixture(tmp_path)
     vr_dir = exp_dir / "videorouter"
     out_dir = tmp_path / "eval_out"
-    images_dir = tmp_path / "repo" / "images" / "Partie 2.2 - VideoRouter"
-    drive_images_dir = tmp_path / "drive" / "images" / "Partie 2.2 - VideoRouter"
+    images_dir = tmp_path / "repo" / "images" / "Part 2.2 - VideoRouter"
+    drive_images_dir = tmp_path / "drive" / "images" / "Part 2.2 - VideoRouter"
 
     class _FakeVerifier:
         model_name = "Qwen/Qwen2.5-VL-7B-Instruct"
@@ -356,10 +364,10 @@ def test_eval_videorouter_cli_figures_and_static_checks(tmp_path: Path) -> None:
     assert h8["n_history"] + h8["n_recent"] == 16
 
     expected_names = {
-        "Figure 1a - Choix du sampling par VideoRouter sur les cas discriminants (Budget N=8).png",
-        "Figure 1b - Choix du sampling par VideoRouter sur les cas discriminants (Budget N=16).png",
-        "Figure 2 - Précision globale VideoRouter vs baselines et routeurs a priori (N=8 et N=16).png",
-        "Figure 3 - Précision par catégorie EgoBlind pour VideoRouter (N=8 et N=16).png",
+        "Figure 1a - VideoRouter Sampling Choice on Discriminant Cases (Budget N=8).png",
+        "Figure 1b - VideoRouter Sampling Choice on Discriminant Cases (Budget N=16).png",
+        "Figure 2 - Overall Accuracy of VideoRouter vs Baselines and Prior Routers (N=8 and N=16).png",
+        "Figure 3 - Per-Category EgoBlind Accuracy for VideoRouter (N=8 and N=16).png",
     }
     assert set(evr.FIGURE_FILES.values()) == expected_names
     for fname in expected_names:
@@ -381,7 +389,7 @@ def test_eval_videorouter_cli_figures_and_static_checks(tmp_path: Path) -> None:
         evr.BRANCH_LABELS,
         evr.METHOD_LABELS_MULTILINE,
         evr.METHOD_LABELS_INLINE,
-        evr.CAT_LABELS_FR,
+        evr.CAT_LABELS,
     ):
         for val in mapping.values():
             assert "_" not in val, f"Underscore found in visual label: {val!r}"
@@ -407,5 +415,5 @@ def test_eval_videorouter_cli_figures_and_static_checks(tmp_path: Path) -> None:
         ast.parse("".join(cell["source"]))
     assert "assert torch.cuda.is_available()" not in "".join(code_cells[0]["source"])
     cell4 = "".join(code_cells[3]["source"])
-    for token in ("Partie 2.2 - VideoRouter", "eval_videorouter.py", "part22_videorouter_report.md", *expected_names):
+    for token in ("Part 2.2 - VideoRouter", "eval_videorouter.py", "part22_videorouter_report.md", *expected_names):
         assert token in cell4

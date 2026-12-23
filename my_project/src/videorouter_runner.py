@@ -5,14 +5,21 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from collections.abc import Callable, Sequence
+import ctypes
 import gc
+import inspect
 import json
 import math
+import os
 from pathlib import Path
 import re
 import sys
 import time
 from typing import Any
+
+# Cap glibc per-thread malloc arenas (FFmpeg/decord) and fragmentation on Colab.
+os.environ.setdefault("MALLOC_ARENA_MAX", "2")
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 import numpy as np
 from PIL import Image
@@ -48,6 +55,40 @@ VERIFIER_INSTRUCTIONS = (
 )
 
 _PUNCT_RE = re.compile(r"[^\w\s]", re.UNICODE)
+_LIBC: Any = None
+_LIBC_PROBED = False
+
+
+def _release_host_ram() -> None:
+    """Run Python GC and return freed C++/FFmpeg heap pages to the OS on Linux."""
+    global _LIBC, _LIBC_PROBED
+    gc.collect()
+    if not _LIBC_PROBED:
+        _LIBC_PROBED = True
+        if sys.platform.startswith("linux"):
+            try:
+                _LIBC = ctypes.CDLL("libc.so.6")
+            except OSError:
+                _LIBC = None
+    if _LIBC is not None:
+        try:
+            _LIBC.malloc_trim(0)
+        except Exception:
+            pass
+
+
+def _rss_gb() -> float:
+    """Read current process RSS in GB on Linux (/proc/self/status) with 0 dependencies."""
+    status = Path("/proc/self/status")
+    if not status.is_file():
+        return 0.0
+    try:
+        for line in status.read_text(encoding="utf-8").splitlines():
+            if line.startswith("VmRSS:"):
+                return float(line.split()[1]) / (1024.0 * 1024.0)
+    except Exception:
+        return 0.0
+    return 0.0
 
 
 def build_verifier_prompt(question: str, cand_a: str, cand_b: str) -> str:
@@ -168,7 +209,10 @@ class _CausalVideoHandle:
         try:
             from decord import VideoReader, cpu
 
-            vr = VideoReader(str(self.path), ctx=cpu(0))
+            try:
+                vr = VideoReader(str(self.path), ctx=cpu(0), num_threads=2)
+            except TypeError:
+                vr = VideoReader(str(self.path), ctx=cpu(0))
             n = len(vr)
             if n == 0:
                 raise RuntimeError(f"Empty video (0 frames): {self.path}")
@@ -211,7 +255,9 @@ class _CausalVideoHandle:
 
         if self._backend == "decord":
             batch = self._vr.get_batch(indices).asnumpy()
-            return [Image.fromarray(arr).convert("RGB") for arr in batch], actual_ts
+            images = [Image.fromarray(arr).convert("RGB") for arr in batch]
+            del batch
+            return images, actual_ts
 
         import cv2
 
@@ -229,6 +275,7 @@ class _CausalVideoHandle:
             self._cap.release()
             self._cap = None
         self._vr = None
+        gc.collect()
 
     def __enter__(self) -> _CausalVideoHandle:
         return self
@@ -271,8 +318,11 @@ class QwenVerifier:
             model_name,
             torch_dtype=torch.bfloat16,
             device_map=device_map,
+            low_cpu_mem_usage=True,
         ).eval()
         self.tokenizer = getattr(self.processor, "tokenizer", self.processor)
+        self._fwd_kwargs = _build_forward_kwargs(self.model.forward)
+        _release_host_ram()
 
         ids_a = self.tokenizer.encode("A", add_special_tokens=False)
         ids_b = self.tokenizer.encode("B", add_special_tokens=False)
@@ -296,7 +346,7 @@ class QwenVerifier:
     def _single_pass(self, frames: Sequence[Image.Image], prompt_text: str) -> dict[str, Any]:
         inputs = self._prepare_inputs(frames, prompt_text)
         with self._torch.inference_mode():
-            out = self.model(**inputs)
+            out = self.model(**inputs, **self._fwd_kwargs)
             logits = out.logits[0, -1, :].detach().float().cpu().numpy()
         del out, inputs
         return score_ab_logits(
@@ -331,9 +381,29 @@ class QwenVerifier:
 
     def release(self) -> None:
         del self.model, self.processor, self.tokenizer
-        gc.collect()
+        _release_host_ram()
         if self._torch.cuda.is_available():
             self._torch.cuda.empty_cache()
+
+
+def _build_forward_kwargs(forward_fn: Callable[..., Any]) -> dict[str, Any]:
+    """Skip KV-cache allocation and full-sequence lm_head materialization when supported."""
+    try:
+        params = inspect.signature(forward_fn).parameters
+    except (TypeError, ValueError):
+        return {}
+    kwargs: dict[str, Any] = {}
+    if "use_cache" in params:
+        kwargs["use_cache"] = False
+    if "logits_to_keep" in params:
+        kwargs["logits_to_keep"] = 1
+    return kwargs
+
+
+def _empty_verifier_cuda_cache(verifier: Any) -> None:
+    torch_mod = getattr(verifier, "_torch", None)
+    if torch_mod is not None and torch_mod.cuda.is_available():
+        torch_mod.cuda.empty_cache()
 
 
 def _load_completed_qids(path: Path) -> set[str]:
@@ -475,8 +545,9 @@ def run_videorouter(
                     if vpath is None:
                         raise FileNotFoundError(f"Video not found for video_id={vid_id!r} in {video_dir}")
 
-                    with opener(vpath) as handle:
-                        for k in non_identical:
+                    handle = opener(vpath)
+                    try:
+                        for idx, k in enumerate(non_identical):
                             q_rec, h_rec = qf_runs[k], hist_runs[k]
                             t_q = float(q_rec["t_q"])
                             ts_req = build_verifier_timestamps(
@@ -486,6 +557,9 @@ def run_videorouter(
                             )
                             td0 = time.perf_counter()
                             frames, actual_ts = handle.decode_at(ts_req, t_q)
+                            if idx == len(non_identical) - 1:
+                                # Close VideoReader before VLM passes so FFmpeg & Qwen buffers do not overlap.
+                                handle.close()
                             decode_latency_s = float(time.perf_counter() - td0)
                             assert max(actual_ts) <= t_q + CAUSAL_EPS
 
@@ -495,6 +569,9 @@ def run_videorouter(
                                 q_frame_pred=q_rec["pred"],
                                 hist_pred=h_rec["pred"],
                             )
+                            del frames
+                            _empty_verifier_cuda_cache(active_verifier)
+
                             rec = {
                                 **_base_record(pair, q_rec, h_rec),
                                 "skipped_identical": False,
@@ -515,6 +592,15 @@ def run_videorouter(
                             n_hist += int(scored["decision"] == "HISTORY")
                             v_lat_sum += float(verifier_latency_s)
                             d_lat_sum += decode_latency_s
+                            if n_written % 25 == 0:
+                                print(
+                                    f"[{pair}] progress {len(done_qids) + n_written}/{len(keys)} "
+                                    f"(verified={n_verified}, skipped={n_skipped}, rss={_rss_gb():.2f}GB)",
+                                    flush=True,
+                                )
+                    finally:
+                        handle.close()
+                        _release_host_ram()
 
             if n_written:
                 cons_s = f"{100.0 * n_consistent / n_verified:.1f}%" if n_verified else "n/a"
