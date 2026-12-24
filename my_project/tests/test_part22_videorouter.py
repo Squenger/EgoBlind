@@ -410,10 +410,110 @@ def test_eval_videorouter_cli_figures_and_static_checks(tmp_path: Path) -> None:
     nb = json.loads((_ROOT / "my_project/notebooks/07_part22_videorouter.ipynb").read_text(encoding="utf-8"))
     assert nb["nbformat"] == 4
     code_cells = [c for c in nb["cells"] if c["cell_type"] == "code"]
-    assert len(code_cells) == 4
+    assert len(code_cells) == 6
     for cell in code_cells:
         ast.parse("".join(cell["source"]))
-    assert "assert torch.cuda.is_available()" not in "".join(code_cells[0]["source"])
+    cell1 = "".join(code_cells[0]["source"])
+    assert "assert torch.cuda.is_available()" not in cell1
+    assert 'shutil.which("nvidia-smi")' in cell1
     cell4 = "".join(code_cells[3]["source"])
     for token in ("Part 2.2 - VideoRouter", "eval_videorouter.py", "part22_videorouter_report.md", *expected_names):
         assert token in cell4
+    cell5 = "".join(code_cells[4]["source"])
+    for token in ("sweep_videorouter_thresholds", "eval_cv5_threshold", "inspect_question_form_rules"):
+        assert token in cell5
+    cell6 = "".join(code_cells[5]["source"])
+    for token in ("plot_videorouter_threshold_sweeps", "SWEEP_FIGURE_FILES", "Part 2.2 - VideoRouter"):
+        assert token in cell6
+
+
+def test_threshold_sweep_cv5_and_figures(tmp_path: Path) -> None:
+    exp_dir, video_dir, router_dir, eval_csv = _build_part1_fixture(tmp_path)
+    vr_dir = exp_dir / "videorouter"
+    images_dir = tmp_path / "repo" / "images" / "Part 2.2 - VideoRouter"
+    drive_images_dir = tmp_path / "drive" / "images" / "Part 2.2 - VideoRouter"
+
+    class _FakeVerifier:
+        model_name = "Qwen/Qwen2.5-VL-7B-Instruct"
+
+        def verify(self, frames, question, q_frame_pred, hist_pred):
+            p = 0.15 + 0.05 * (sum(ord(c) for c in question) % 15)
+            return {
+                "p1_history": p,
+                "p2_history": p,
+                "p_history": p,
+                "decision": "HISTORY" if p >= 0.5 else "RECENT",
+                "position_consistent": True,
+                "top1_pass1": "B" if p >= 0.5 else "A",
+                "top1_pass2": "A" if p >= 0.5 else "B",
+                "top1_prob_pass1": 0.9,
+                "top1_prob_pass2": 0.9,
+            }, 0.25
+
+    vrr.run_videorouter(
+        exp_dir=exp_dir,
+        video_dir=video_dir,
+        out_dir=vr_dir,
+        pairs=vrr.ALLOWED_PAIRS,
+        eval_csv=eval_csv,
+        verifier=_FakeVerifier(),
+    )
+
+    loaded = evr.load_and_align_videorouter(exp_dir, vr_dir, router_dir=router_dir, eval_csv=eval_csv)
+    runs, vr_runs, keys = loaded["runs"], loaded["vr_runs"], loaded["common_keys"]
+
+    # (a) Threshold sweep: 19 points (0.05..0.95) and monotonic non-increasing % History.
+    sweep_res = evr.sweep_videorouter_thresholds(runs, vr_runs, keys)
+    assert set(sweep_res.keys()) == set(vrr.ALLOWED_PAIRS)
+    for pair in vrr.ALLOWED_PAIRS:
+        pts = sweep_res[pair]["points"]
+        assert len(pts) == 19
+        assert pts[0]["threshold"] == pytest.approx(0.05)
+        assert pts[-1]["threshold"] == pytest.approx(0.95)
+        rates = [p["history_rate"] for p in pts]
+        assert all(rates[i] >= rates[i + 1] - 1e-12 for i in range(len(rates) - 1))
+        assert sweep_res[pair]["best_posthoc"]["label"] == "post-hoc"
+
+    # (b) Zero-leakage 5-fold CV threshold evaluation.
+    cv5_base = evr.eval_cv5_threshold(runs, vr_runs, keys, n_splits=5, seed=42)
+    assert set(cv5_base.keys()) == set(vrr.ALLOWED_PAIRS)
+    for pair in vrr.ALLOWED_PAIRS:
+        c = cv5_base[pair]
+        assert len(c["fold_thresholds"]) == 5
+        assert 0.0 <= c["global_accuracy"] <= 1.0
+        assert 0.0 <= c["discriminant_accuracy"] <= 1.0
+        assert {"mcnemar_vs_qframe", "mcnemar_vs_uniform", "mcnemar_vs_hist"} <= set(c.keys())
+
+    folds = evr.make_stratified_folds(keys, [runs["q_frame_n1"][k]["category"] for k in keys], n_splits=5, seed=42)
+    runs_flip = {rid: {k: dict(v) for k, v in recs.items()} for rid, recs in runs.items()}
+    for k in folds[0]:
+        runs_flip["q_frame_n1"][k]["judge_ok"] = not runs_flip["q_frame_n1"][k]["judge_ok"]
+        runs_flip["hybrid_n8"][k]["judge_ok"] = not runs_flip["hybrid_n8"][k]["judge_ok"]
+    cv5_flip = evr.eval_cv5_threshold(runs_flip, vr_runs, keys, n_splits=5, seed=42)
+    assert cv5_flip["hybrid_n8"]["fold_thresholds"][0] == cv5_base["hybrid_n8"]["fold_thresholds"][0]
+
+    # Question-form rules inspection & Markdown formatters.
+    rules_res = evr.inspect_question_form_rules(runs, keys, n_splits=5, seed=42)
+    assert set(rules_res["hybrid_n8"]["buckets"].keys()) == {"Where", "What", "Yes/No", "How", "Other"}
+    assert "5-Fold CV (unbiased)" in evr.format_threshold_summary_md(sweep_res, cv5_base)
+    assert "Yes/No" in evr.format_question_form_rules_md(rules_res)
+
+    # (c) Both new clean PNGs exist in repo and Drive dirs with zero underscores.
+    expected_sweep_pngs = {
+        "Figure 4 - VideoRouter Threshold Sweep on Global Accuracy (N=8 and N=16).png",
+        "Figure 5 - VideoRouter Threshold Sweep on Discriminant Cases (N=8 and N=16).png",
+    }
+    assert set(evr.SWEEP_FIGURE_FILES.values()) == expected_sweep_pngs
+    fig_paths = evr.plot_videorouter_threshold_sweeps(
+        sweep_res=sweep_res,
+        cv5_res=cv5_base,
+        images_dir=images_dir,
+        drive_images_dir=drive_images_dir,
+    )
+    assert len(fig_paths) == 2
+    for fname in expected_sweep_pngs:
+        assert "_" not in fname
+        src = images_dir / fname
+        dst = drive_images_dir / fname
+        assert src.is_file() and src.stat().st_size > 10_000
+        assert dst.is_file() and dst.stat().st_size == src.stat().st_size

@@ -61,6 +61,18 @@ FIGURE_FILES: dict[str, str] = {
     "accuracy_overview": "Figure 2 - Overall Accuracy of VideoRouter vs Baselines and Prior Routers (N=8 and N=16).png",
     "category_breakdown": "Figure 3 - Per-Category EgoBlind Accuracy for VideoRouter (N=8 and N=16).png",
 }
+SWEEP_THRESHOLDS: tuple[float, ...] = tuple(round(0.05 * i, 2) for i in range(1, 20))
+SWEEP_FIGURE_FILES: dict[str, str] = {
+    "threshold_global": "Figure 4 - VideoRouter Threshold Sweep on Global Accuracy (N=8 and N=16).png",
+    "threshold_discriminant": "Figure 5 - VideoRouter Threshold Sweep on Discriminant Cases (N=8 and N=16).png",
+}
+QFORM_DISPLAY_NAMES: dict[str, str] = {
+    "Where": "Where",
+    "What": "What",
+    "Is/Are/Can/Do/Does/Did": "Yes/No",
+    "How": "How",
+    "Other": "Other",
+}
 
 BASELINE_LABELS: dict[str, str] = {
     "q_frame_n1": "Single Frame at tQ (Q-Frame, N=1)",
@@ -888,6 +900,342 @@ def write_report_md(metrics: dict[str, Any], out_path: Path) -> Path:
 
     out_path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
     return out_path
+
+
+def _vr_decisions_at_threshold(
+    vr_recs: dict[tuple[str, str, str], dict[str, Any]],
+    keys: Sequence[tuple[str, str, str]],
+    threshold: float,
+) -> dict[tuple[str, str, str], bool]:
+    """Return HISTORY flags at `threshold`; skipped identical rows always stay RECENT."""
+    return {
+        k: (not bool(vr_recs[k].get("skipped_identical", False)))
+        and (float(vr_recs[k]["p_history"]) >= float(threshold))
+        for k in keys
+    }
+
+
+def _pair_budget_and_branch(pair: str) -> tuple[int, str]:
+    branch, n_str = pair.rsplit("_n", 1)
+    return int(n_str), branch
+
+
+def sweep_videorouter_thresholds(
+    runs: dict[str, dict[tuple[str, str, str], dict[str, Any]]],
+    vr_runs: dict[str, dict[tuple[str, str, str], dict[str, Any]]],
+    keys: Sequence[tuple[str, str, str]],
+    thresholds: Sequence[float] = SWEEP_THRESHOLDS,
+) -> dict[str, Any]:
+    """Sweep `p_history` thresholds (0.05..0.95) for each loaded VideoRouter pair."""
+    qf_recs = runs["q_frame_n1"]
+    qframe_acc = _safe_div(sum(int(bool(qf_recs[k]["judge_ok"])) for k in keys), len(keys))
+    out: dict[str, Any] = {}
+
+    for pair in PAIR_KEYS:
+        if pair not in vr_runs or pair not in runs:
+            continue
+        budget, branch = _pair_budget_and_branch(pair)
+        uni_rid = f"uniform_n{budget}"
+        mf_recs = runs[pair]
+        vr_recs = vr_runs[pair]
+
+        points: list[dict[str, Any]] = []
+        for thr in thresholds:
+            t_val = float(thr)
+            decs = _vr_decisions_at_threshold(vr_recs, keys, t_val)
+            routed = {k: (mf_recs[k] if decs[k] else qf_recs[k]) for k in keys}
+            n_hist = sum(int(v) for v in decs.values())
+            disc = _discriminant_from_decisions(qf_recs, mf_recs, decs, keys)
+            points.append({
+                "threshold": t_val,
+                "global_accuracy": _safe_div(sum(int(bool(routed[k]["judge_ok"])) for k in keys), len(keys)),
+                "discriminant_accuracy": disc["discriminant_accuracy"],
+                "discriminant": disc,
+                "history_rate": _safe_div(n_hist, len(keys)),
+                "mcnemar_vs_qframe": _paired_mcnemar(qf_recs, routed, keys),
+                "mcnemar_vs_uniform": _paired_mcnemar(runs[uni_rid], routed, keys) if uni_rid in runs else None,
+                "mcnemar_vs_hist": _paired_mcnemar(mf_recs, routed, keys),
+            })
+
+        default_pt = min(points, key=lambda p: abs(p["threshold"] - 0.5))
+        best_pt = max(
+            points,
+            key=lambda p: (p["global_accuracy"], p["discriminant_accuracy"], -abs(p["threshold"] - 0.5)),
+        )
+        out[pair] = {
+            "pair": pair,
+            "budget": budget,
+            "branch": branch,
+            "qframe_acc": qframe_acc,
+            "oracle_acc": points[0]["discriminant"]["oracle_acc"],
+            "default_050": default_pt,
+            "best_posthoc": {**best_pt, "label": "post-hoc"},
+            "points": points,
+        }
+    return out
+
+
+def eval_cv5_threshold(
+    runs: dict[str, dict[tuple[str, str, str], dict[str, Any]]],
+    vr_runs: dict[str, dict[tuple[str, str, str], dict[str, Any]]],
+    keys: Sequence[tuple[str, str, str]],
+    thresholds: Sequence[float] = SWEEP_THRESHOLDS,
+    n_splits: int = 5,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Leak-free stratified 5-fold CV picking the best threshold on 4 train folds only."""
+    qf_recs = runs["q_frame_n1"]
+    strata = [qf_recs[k]["category"] for k in keys]
+    folds = make_stratified_folds(keys, strata, n_splits=n_splits, seed=seed)
+    out: dict[str, Any] = {}
+
+    for pair in PAIR_KEYS:
+        if pair not in vr_runs or pair not in runs:
+            continue
+        budget, branch = _pair_budget_and_branch(pair)
+        uni_rid = f"uniform_n{budget}"
+        mf_recs = runs[pair]
+        vr_recs = vr_runs[pair]
+
+        oof_hist: dict[tuple[str, str, str], bool] = {}
+        fold_thresholds: list[float] = []
+        for f_idx in range(n_splits):
+            val_keys = folds[f_idx]
+            train_keys = [k for j, fld in enumerate(folds) if j != f_idx for k in fld]
+
+            best_thr = 0.5
+            best_score = (-1.0, -999.0)
+            for thr in thresholds:
+                t_val = float(thr)
+                tr_decs = _vr_decisions_at_threshold(vr_recs, train_keys, t_val)
+                tr_acc = _safe_div(
+                    sum(int(bool((mf_recs[k] if tr_decs[k] else qf_recs[k])["judge_ok"])) for k in train_keys),
+                    len(train_keys),
+                )
+                score = (tr_acc, -abs(t_val - 0.5))
+                if score > best_score:
+                    best_score = score
+                    best_thr = t_val
+
+            fold_thresholds.append(best_thr)
+            val_decs = _vr_decisions_at_threshold(vr_recs, val_keys, best_thr)
+            oof_hist.update(val_decs)
+
+        routed = {k: (mf_recs[k] if oof_hist[k] else qf_recs[k]) for k in keys}
+        disc = _discriminant_from_decisions(qf_recs, mf_recs, oof_hist, keys)
+        out[pair] = {
+            "pair": pair,
+            "budget": budget,
+            "branch": branch,
+            "n_splits": int(n_splits),
+            "seed": int(seed),
+            "global_accuracy": _safe_div(sum(int(bool(routed[k]["judge_ok"])) for k in keys), len(keys)),
+            "discriminant_accuracy": disc["discriminant_accuracy"],
+            "discriminant": disc,
+            "mean_threshold": float(np.mean(fold_thresholds)),
+            "fold_thresholds": fold_thresholds,
+            "history_rate": _safe_div(sum(int(v) for v in oof_hist.values()), len(keys)),
+            "mcnemar_vs_qframe": _paired_mcnemar(qf_recs, routed, keys),
+            "mcnemar_vs_uniform": _paired_mcnemar(runs[uni_rid], routed, keys) if uni_rid in runs else None,
+            "mcnemar_vs_hist": _paired_mcnemar(mf_recs, routed, keys),
+        }
+    return out
+
+
+def inspect_question_form_rules(
+    runs: dict[str, dict[tuple[str, str, str], dict[str, Any]]],
+    keys: Sequence[tuple[str, str, str]],
+    n_splits: int = 5,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Return fold-by-fold Question-Form Router choices ('Frame tQ' vs 'History') per pair."""
+    out: dict[str, Any] = {}
+    for pair in PAIR_KEYS:
+        if pair not in runs:
+            continue
+        budget, branch = _pair_budget_and_branch(pair)
+        res = evaluate_question_form_router_cv(runs, keys, budget=budget, branch=branch, n_splits=n_splits, seed=seed)
+        buckets: dict[str, dict[str, Any]] = {}
+        for cls in QUESTION_FORM_CLASSES:
+            display = QFORM_DISPLAY_NAMES[cls]
+            info = res["by_form"].get(cls, {"n": 0, "qf_wins": 0, "hist_wins": 0, "oof_history_rate": 0.0})
+            fold_choices = [
+                "History" if fp[cls] == "HISTORY" else "Frame tQ"
+                for fp in res["fold_policies"]
+            ]
+            n_hist_f = sum(1 for c in fold_choices if c == "History")
+            maj = "History" if n_hist_f >= (n_splits - n_hist_f) else "Frame tQ"
+            buckets[display] = {
+                "n": int(info["n"]),
+                "qf_wins": int(info["qf_wins"]),
+                "hist_wins": int(info["hist_wins"]),
+                "fold_choices": fold_choices,
+                "majority_choice": maj,
+                "agreement": f"{max(n_hist_f, n_splits - n_hist_f)}/{n_splits}",
+            }
+        out[pair] = {
+            "pair": pair,
+            "global_accuracy": res["categories"]["GLOBAL"]["accuracy"],
+            "discriminant_accuracy": res["discriminant"]["discriminant_accuracy"],
+            "buckets": buckets,
+        }
+    return out
+
+
+def _fmt_p(mc: dict[str, Any] | None) -> str:
+    return f"p={mc['p_value']:.4g}" if mc else "n/a"
+
+
+def format_threshold_summary_md(sweep_res: dict[str, Any], cv5_res: dict[str, Any]) -> str:
+    """Markdown table comparing Default (0.50), 5-Fold CV (unbiased), and Best (post-hoc)."""
+    lines = [
+        "### VideoRouter Threshold Sweep: Default (0.50) vs 5-Fold CV (Unbiased) vs Best (Post-Hoc)",
+        "",
+        "| Pair | Setting | Threshold | Global Acc | Disc. Acc | % History | vs q_frame | vs uniform |",
+        "|---|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for pair in PAIR_KEYS:
+        if pair not in sweep_res:
+            continue
+        sw = sweep_res[pair]
+        rows = [
+            ("Default (0.50)", f"{sw['default_050']['threshold']:.2f}", sw["default_050"]),
+            ("5-Fold CV (unbiased)", f"{cv5_res[pair]['mean_threshold']:.2f} (mean)", cv5_res[pair]),
+            ("Best (post-hoc)", f"{sw['best_posthoc']['threshold']:.2f}", sw["best_posthoc"]),
+        ]
+        for label, thr_s, r in rows:
+            lines.append(
+                f"| `{pair}` | {label} | {thr_s} | {_fmt_pct(r['global_accuracy'])} | "
+                f"{_fmt_pct(r['discriminant_accuracy'])} | {_fmt_pct(r['history_rate'])} | "
+                f"{_fmt_p(r['mcnemar_vs_qframe'])} | {_fmt_p(r['mcnemar_vs_uniform'])} |"
+            )
+    return "\n".join(lines)
+
+
+def format_question_form_rules_md(rules_res: dict[str, Any]) -> str:
+    """Markdown tables showing per-bucket Question-Form routing rules across all 5 folds."""
+    lines = ["### Question-Form Router — Fold-by-Fold Learned Rules (5-Fold CV, 0 GPU)"]
+    for pair in PAIR_KEYS:
+        if pair not in rules_res:
+            continue
+        pr = rules_res[pair]
+        lines.extend([
+            "",
+            f"**{pair}** — OOF Global: {_fmt_pct(pr['global_accuracy'])} | Disc.: {_fmt_pct(pr['discriminant_accuracy'])}",
+            "",
+            "| Form | N | F1 | F2 | F3 | F4 | F5 | Majority (Agreement) |",
+            "|---|---:|---|---|---|---|---|---|",
+        ])
+        for disp, b in pr["buckets"].items():
+            fc = b["fold_choices"]
+            lines.append(
+                f"| {disp} | {b['n']} | {fc[0]} | {fc[1]} | {fc[2]} | {fc[3]} | {fc[4]} | "
+                f"{b['majority_choice']} ({b['agreement']}) |"
+            )
+    return "\n".join(lines)
+
+
+def plot_videorouter_threshold_sweeps(
+    sweep_res: dict[str, Any],
+    cv5_res: dict[str, Any],
+    images_dir: Path | None = None,
+    drive_images_dir: Path | None = None,
+) -> dict[str, Path]:
+    """Generate Figures 4 & 5 (300 dpi, white bg, zero underscores) and copy to Drive if requested."""
+    _apply_report_style()
+    img_dir = Path(images_dir) if images_dir is not None else DEFAULT_IMAGES_DIR
+    img_dir.mkdir(parents=True, exist_ok=True)
+    branch_styles = {
+        "hybrid": (METHOD_COLORS["videorouter"], "-", "o"),
+        "topk_spaced": ("#D55E00", "--", "s"),
+    }
+
+    paths: dict[str, Path] = {}
+    specs = (
+        ("threshold_global", "global_accuracy", "Global Accuracy (%)", "VideoRouter Threshold Sweep on Global Accuracy (N=8 and N=16)"),
+        ("threshold_discriminant", "discriminant_accuracy", "Discriminant Accuracy (%)", "VideoRouter Threshold Sweep on Discriminant Cases (N=8 and N=16)"),
+    )
+
+    for key, metric_field, ylabel, suptitle in specs:
+        out_path = img_dir / SWEEP_FIGURE_FILES[key]
+        fig, axes = plt.subplots(1, 2, figsize=(15.0, 6.0), sharey=(key == "threshold_discriminant"))
+        fig.subplots_adjust(left=0.07, right=0.98, top=0.81, bottom=0.25, wspace=0.14)
+
+        for i, (ax, n_val) in enumerate(zip(axes, BUDGETS)):
+            all_ys: list[float] = []
+            qframe_acc: float | None = None
+            oracle_max = 0.0
+
+            for br in BRANCHES:
+                pair = f"{br}_n{n_val}"
+                if pair not in sweep_res:
+                    continue
+                sw = sweep_res[pair]
+                cv = cv5_res[pair]
+                qframe_acc = sw["qframe_acc"]
+                oracle_max = max(oracle_max, sw["oracle_acc"])
+                clr, ls, mk = branch_styles[br]
+                xs = [p["threshold"] for p in sw["points"]]
+                ys = [100.0 * p[metric_field] for p in sw["points"]]
+                all_ys.extend(ys)
+                lbl = f"{BRANCH_LABELS[(br, n_val)]} — 5-Fold CV: {_pct(cv[metric_field], 1)} (thr {cv['mean_threshold']:.2f})"
+                ax.plot(xs, ys, color=clr, ls=ls, marker=mk, ms=4.2, lw=2.0, label=lbl, zorder=4)
+
+                # Highlight default 0.50 threshold.
+                d_pt = sw["default_050"]
+                ax.scatter([d_pt["threshold"]], [100.0 * d_pt[metric_field]], color=clr, marker="*", s=200, edgecolor="black", linewidth=0.8, zorder=6)
+
+                # Annotate peak with explicit (post-hoc) warning.
+                peak_pt = max(sw["points"], key=lambda p: (p[metric_field], -abs(p["threshold"] - 0.5)))
+                px, py = peak_pt["threshold"], 100.0 * peak_pt[metric_field]
+                dx = 0.04 if px < 0.72 else -0.04
+                dy = 2.6 if br == "hybrid" else -3.8
+                ax.annotate(
+                    f"{py:.1f}% at {px:.2f} (post-hoc)",
+                    xy=(px, py),
+                    xytext=(float(np.clip(px + dx, 0.08, 0.92)), py + dy),
+                    ha="left" if dx > 0 else "right",
+                    va="center",
+                    fontsize=8.2,
+                    fontweight="bold",
+                    color=clr,
+                    bbox={"boxstyle": "round,pad=0.18", "facecolor": "white", "edgecolor": clr, "alpha": 0.92},
+                    arrowprops={"arrowstyle": "->", "color": clr, "lw": 1.0},
+                    zorder=7,
+                )
+
+            if key == "threshold_global" and qframe_acc is not None:
+                ax.axhline(100.0 * qframe_acc, color="#475569", ls="--", lw=1.3, label=f"Single Frame at tQ ({_pct(qframe_acc, 2)})")
+                ax.axhline(100.0 * oracle_max, color="#1E8449", ls=":", lw=1.6, label=f"Oracle ({_pct(oracle_max, 2)})")
+                lo = min(all_ys + [100.0 * qframe_acc]) - 6.0
+                hi = max(all_ys + [100.0 * oracle_max]) + 6.5
+                ax.set_ylim(max(0.0, lo), min(100.0, hi))
+            else:
+                ax.axhline(50.0, color="#4A5568", ls="--", lw=1.4, label="Chance (50%)")
+                lo = min(all_ys + [50.0]) - 6.0
+                hi = max(all_ys + [50.0]) + 7.5
+                ax.set_ylim(max(0.0, lo), min(100.0, hi))
+
+            ax.scatter([], [], color="white", marker="*", s=160, edgecolor="black", linewidth=0.9, label="Default threshold (0.50)")
+            ax.set_xlim(0.02, 0.98)
+            ax.set_xticks([0.05, 0.20, 0.35, 0.50, 0.65, 0.80, 0.95])
+            ax.set_xlabel("Decision Threshold on P(History)")
+            if i == 0:
+                ax.set_ylabel(ylabel)
+            ax.set_title(f"Budget N = {n_val}", fontweight="bold", pad=10)
+            ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=1, frameon=True, edgecolor="#CBD5E1", fontsize=8.4)
+
+        fig.suptitle(suptitle, fontsize=13.5, fontweight="bold", y=0.96)
+        fig.savefig(out_path, dpi=300, bbox_inches="tight", facecolor="white")
+        plt.close(fig)
+        paths[key] = out_path
+
+        if drive_images_dir is not None:
+            drv_dir = Path(drive_images_dir)
+            drv_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(out_path, drv_dir / out_path.name)
+
+    return paths
 
 
 def run_eval_videorouter(
