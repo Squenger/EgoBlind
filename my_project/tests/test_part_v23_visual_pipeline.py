@@ -104,6 +104,8 @@ def test_flashvid_mutex_and_token_merge_reduction() -> None:
     packed = vlm_runner.MergedVisionFeatures(([1, 2], [3]))
     assert packed.pooler_output == ([1, 2], [3])
     assert list(packed) == [[1, 2], [3]]
+    assert packed.to_tuple() == (([1, 2], [3]),)
+    assert packed.keys() == ("last_hidden_state", "pooler_output")
     src = Path(vlm_runner.__file__).read_text(encoding="utf-8")
     assert "_patched_visual" in src
     assert "visual.forward = _patched_visual" in src

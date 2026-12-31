@@ -320,11 +320,21 @@ def grid_thw_for_token_count(n_tokens: int) -> tuple[int, int, int]:
 
 
 class MergedVisionFeatures(tuple):
-    """Tuple of per-image tensors that also exposes `pooler_output` for newer transformers."""
+    """Per-image merged tensors with the Transformers 5.x `ModelOutput` surface."""
 
     @property
     def pooler_output(self) -> tuple:
         return tuple(self)
+
+    @property
+    def last_hidden_state(self) -> None:
+        return None
+
+    def keys(self) -> tuple[str, ...]:
+        return ("last_hidden_state", "pooler_output")
+
+    def to_tuple(self) -> tuple:
+        return tuple(v for v in (self.last_hidden_state, self.pooler_output) if v is not None)
 
 
 def dyseg_spatiotemporal_merge(
@@ -518,7 +528,13 @@ def compress_builtin_flashvid(
 
     merged_tensor = torch.as_tensor(merged["tokens"], device=feats.device, dtype=feats.dtype)
     split_sizes = run_keeps if use_video else keep_counts
-    cached = MergedVisionFeatures(torch.split(merged_tensor, split_sizes, dim=0))
+    splits = tuple(torch.split(merged_tensor, split_sizes, dim=0))
+    try:
+        from transformers.modeling_outputs import BaseModelOutputWithPooling
+
+        cached = BaseModelOutputWithPooling(last_hidden_state=merged_tensor, pooler_output=splits)
+    except Exception:
+        cached = MergedVisionFeatures(splits)
     cached_visual = _as_visual_output(vision_out, merged_tensor)
     attr = "get_video_features" if use_video else "get_image_features"
     modality = "video" if use_video else "image"
