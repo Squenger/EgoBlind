@@ -16,6 +16,10 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+_ROOT = Path(__file__).resolve().parents[2]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 DEFAULT_PROJECT_ID = os.environ.get("GCP_PROJECT_ID", "egoblind-mva")
 DEFAULT_MODEL = "gemini-3.8-flash"
 FALLBACK_LOCATIONS = ("global", "europe-west1", "us-central1")

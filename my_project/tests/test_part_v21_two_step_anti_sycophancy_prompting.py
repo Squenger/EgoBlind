@@ -226,6 +226,25 @@ def test_run_experiment_2step_timing_resume_and_judge_stripping(tmp_path: Path) 
     assert "Long reasoning trace" not in dry_corr["sample_prompt"]
     assert "Predicted Answer: Turn left." in dry_corr["sample_prompt"]
 
+    # Subprocess CLI invocation of eval_gemini.py must also resolve my_project.src.vlm_runner cleanly.
+    import subprocess
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(_ROOT / "my_project/src/eval_gemini.py"),
+            "judge",
+            "--pred_jsonl", str(out_jsonl),
+            "--out_jsonl", str(tmp_path / "j_cli.jsonl"),
+            "--gt_csv", str(csv_path),
+            "--dry_run",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "Visual check:" not in proc.stdout
+    assert "Predicted Answer: Turn left." in proc.stdout
+
 
 def _build_eval_fixture(tmp_path: Path):
     """Build 20 aligned questions incl. 2 duplicate (vid, q) pairs at distinct t_q and 4 common failures."""
