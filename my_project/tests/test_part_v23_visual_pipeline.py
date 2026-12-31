@@ -104,6 +104,22 @@ def test_flashvid_mutex_and_token_merge_reduction() -> None:
     packed = vlm_runner.MergedVisionFeatures(([1, 2], [3]))
     assert packed.pooler_output == ([1, 2], [3])
     assert list(packed) == [[1, 2], [3]]
+    src = Path(vlm_runner.__file__).read_text(encoding="utf-8")
+    assert "_patched_visual" in src
+    assert "visual.forward = _patched_visual" in src
+
+
+def test_visual_output_helper_preserves_pooling_and_tensor_returns() -> None:
+    tensor = np.arange(6, dtype=np.float32).reshape(2, 3)
+
+    class PoolOut:
+        def __init__(self, last_hidden_state=None, pooler_output=None):
+            self.last_hidden_state = last_hidden_state
+            self.pooler_output = pooler_output
+
+    pooled = vlm_runner._as_visual_output(PoolOut(pooler_output=tensor), tensor)
+    assert pooled.pooler_output is tensor
+    assert vlm_runner._as_visual_output(tensor, tensor) is tensor
 
 
 def test_calibration_and_eval_outputs(tmp_path: Path) -> None:
@@ -204,3 +220,5 @@ def test_scripts_notebook_and_no_pydantic() -> None:
     assert "calibrate_part_v23a_cses_peak_prominence_on_siglip_cache.py" in joined
     assert "flashvid_topk_spaced_n32" in joined
     assert "runtime.unassign" in joined
+    assert "_patched_visual" in joined
+    assert '"git", "log"' in joined

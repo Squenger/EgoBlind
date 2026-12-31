@@ -430,6 +430,11 @@ def run_experiment(
                 errors += 1
                 print(f"[ERROR] {qid} (vid={vid_id}, t_q={t_q:.2f}s): {exc}", file=sys.stderr)
                 traceback.print_exc()
+                err_path = out_jsonl.with_name(out_jsonl.name + ".errors.txt")
+                with err_path.open("a", encoding="utf-8") as err_f:
+                    err_f.write(f"[ERROR] {qid} (vid={vid_id}, t_q={t_q:.2f}s): {exc}\n")
+                    traceback.print_exc(file=err_f)
+                    err_f.write("\n")
             finally:
                 _empty_cuda_cache()
 

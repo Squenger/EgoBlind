@@ -436,6 +436,27 @@ def _select_by_pad_runs(values: Sequence[int], old_ids: Sequence[int], pad_ids: 
     return out
 
 
+def _resolve_visual(model: Any) -> Any:
+    """Return the Qwen vision tower from the wrapper or the inner multimodal model."""
+    if hasattr(model, "visual"):
+        return model.visual
+    inner = getattr(model, "model", None)
+    if inner is not None and hasattr(inner, "visual"):
+        return inner.visual
+    raise AttributeError("Qwen2.5-VL visual tower not found on the loaded model.")
+
+
+def _as_visual_output(template: Any, merged_tensor: Any) -> Any:
+    """Mirror the original `visual()` return type with the merged token tensor."""
+    if hasattr(template, "pooler_output") and not hasattr(template, "shape"):
+        cls = template.__class__
+        try:
+            return cls(last_hidden_state=merged_tensor, pooler_output=merged_tensor)
+        except Exception:
+            return cls(pooler_output=merged_tensor)
+    return merged_tensor
+
+
 def compress_builtin_flashvid(
     model: Any,
     processor: Any,
@@ -458,7 +479,7 @@ def compress_builtin_flashvid(
     grid_key = "video_grid_thw" if use_video else "image_grid_thw"
     pixel_values = inputs[pixel_key]
     grid = inputs[grid_key]
-    visual = model.visual if hasattr(model, "visual") else model.model.visual
+    visual = _resolve_visual(model)
     merge = int(getattr(visual, "spatial_merge_size", 2))
     with torch.inference_mode():
         vision_out = visual(pixel_values.type(visual.dtype), grid_thw=grid)
@@ -488,31 +509,42 @@ def compress_builtin_flashvid(
         new_inputs["mm_token_type_ids"] = _replace_batch_ids(
             inputs["mm_token_type_ids"], _select_by_pad_runs(types, old_ids, pad_ids, run_keeps)
         )
-    new_grid = torch.tensor([grid_thw_for_token_count(k) for k in (run_keeps if use_video else keep_counts)], device=grid.device, dtype=grid.dtype)
+    new_grid = torch.tensor(
+        [grid_thw_for_token_count(k) for k in (run_keeps if use_video else keep_counts)],
+        device=grid.device,
+        dtype=grid.dtype,
+    )
     new_inputs[grid_key] = new_grid
 
-    merged_tensor = torch.tensor(merged["tokens"], device=feats.device, dtype=feats.dtype)
+    merged_tensor = torch.as_tensor(merged["tokens"], device=feats.device, dtype=feats.dtype)
     split_sizes = run_keeps if use_video else keep_counts
     cached = MergedVisionFeatures(torch.split(merged_tensor, split_sizes, dim=0))
+    cached_visual = _as_visual_output(vision_out, merged_tensor)
     attr = "get_video_features" if use_video else "get_image_features"
-    # Do not re-encode: generate() still holds original pixel_values, but grid_thw is already rewritten.
+    # generate() still holds original pixel_values, but grid_thw is already rewritten.
+    # Patch both feature extractors and visual.forward so no path re-encodes with the dummy grid.
     targets = [model]
     inner = getattr(model, "model", None)
     if inner is not None and inner is not model:
         targets.append(inner)
-    originals: list[tuple[Any, Any]] = []
+    originals: list[tuple[Any, str, Any]] = []
 
-    def _patched(*_a: Any, **_k: Any) -> Any:
+    def _patched_features(*_a: Any, **_k: Any) -> Any:
         return cached
+
+    def _patched_visual(*_a: Any, **_k: Any) -> Any:
+        return cached_visual
 
     for target in targets:
         if hasattr(target, attr):
-            originals.append((target, getattr(target, attr)))
-            setattr(target, attr, _patched)
+            originals.append((target, attr, getattr(target, attr)))
+            setattr(target, attr, _patched_features)
+    originals.append((visual, "forward", visual.forward))
+    visual.forward = _patched_visual
 
     def _restore() -> None:
-        for target, orig in originals:
-            setattr(target, attr, orig)
+        for target, name, orig in originals:
+            setattr(target, name, orig)
 
     stats = {"before": int(merged["before"]), "after": int(merged["after"]), "keep_counts": keep_counts}
     return new_inputs, stats, _restore
