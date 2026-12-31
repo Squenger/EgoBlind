@@ -101,6 +101,9 @@ def test_flashvid_mutex_and_token_merge_reduction() -> None:
     assert kept == [1, 9, 9, 2, 9, 3]
     t, h, w = vlm_runner.grid_thw_for_token_count(12)
     assert (t * h * w) // 4 == 12
+    packed = vlm_runner.MergedVisionFeatures(([1, 2], [3]))
+    assert packed.pooler_output == ([1, 2], [3])
+    assert list(packed) == [[1, 2], [3]]
 
 
 def test_calibration_and_eval_outputs(tmp_path: Path) -> None:

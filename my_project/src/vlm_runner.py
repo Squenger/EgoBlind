@@ -319,6 +319,14 @@ def grid_thw_for_token_count(n_tokens: int) -> tuple[int, int, int]:
     return (1, 2, 2 * k)
 
 
+class MergedVisionFeatures(tuple):
+    """Tuple of per-image tensors that also exposes `pooler_output` for newer transformers."""
+
+    @property
+    def pooler_output(self) -> tuple:
+        return tuple(self)
+
+
 def dyseg_spatiotemporal_merge(
     frame_tokens: Sequence[np.ndarray],
     retention: float = DEFAULT_FLASHVID_RETENTION,
@@ -456,7 +464,7 @@ def compress_builtin_flashvid(
         vision_out = visual(pixel_values.type(visual.dtype), grid_thw=grid)
     feats = vision_out.pooler_output if hasattr(vision_out, "pooler_output") else vision_out
     if isinstance(feats, (tuple, list)):
-        feats = feats[0]
+        feats = torch.cat(list(feats), dim=0)
     counts = [int(x) for x in (grid.prod(-1) // (merge ** 2)).tolist()]
     splits = list(torch.split(feats, counts, dim=0))
     n_v = {int(t.shape[0]) for t in splits}
@@ -485,22 +493,26 @@ def compress_builtin_flashvid(
 
     merged_tensor = torch.tensor(merged["tokens"], device=feats.device, dtype=feats.dtype)
     split_sizes = run_keeps if use_video else keep_counts
-    cached = list(torch.split(merged_tensor, split_sizes, dim=0))
-    target = model.model if hasattr(model, "model") and hasattr(model.model, "get_image_features") else model
+    cached = MergedVisionFeatures(torch.split(merged_tensor, split_sizes, dim=0))
     attr = "get_video_features" if use_video else "get_image_features"
-    orig = getattr(target, attr)
+    # Do not re-encode: generate() still holds original pixel_values, but grid_thw is already rewritten.
+    targets = [model]
+    inner = getattr(model, "model", None)
+    if inner is not None and inner is not model:
+        targets.append(inner)
+    originals: list[tuple[Any, Any]] = []
 
     def _patched(*_a: Any, **_k: Any) -> Any:
-        out = orig(*_a, **_k)
-        if hasattr(out, "pooler_output"):
-            out.pooler_output = tuple(cached)
-            return out
-        return tuple(cached)
+        return cached
 
-    setattr(target, attr, _patched)
+    for target in targets:
+        if hasattr(target, attr):
+            originals.append((target, getattr(target, attr)))
+            setattr(target, attr, _patched)
 
     def _restore() -> None:
-        setattr(target, attr, orig)
+        for target, orig in originals:
+            setattr(target, attr, orig)
 
     stats = {"before": int(merged["before"]), "after": int(merged["after"]), "keep_counts": keep_counts}
     return new_inputs, stats, _restore

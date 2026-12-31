@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 import time
+import traceback
 from typing import Any
 import numpy as np
 import pandas as pd
@@ -428,6 +429,7 @@ def run_experiment(
             except Exception as exc:
                 errors += 1
                 print(f"[ERROR] {qid} (vid={vid_id}, t_q={t_q:.2f}s): {exc}", file=sys.stderr)
+                traceback.print_exc()
             finally:
                 _empty_cuda_cache()
 
