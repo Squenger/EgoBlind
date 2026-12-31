@@ -222,3 +222,4 @@ def test_scripts_notebook_and_no_pydantic() -> None:
     assert "runtime.unassign" in joined
     assert "_patched_visual" in joined
     assert '"git", "log"' in joined
+    assert "git pull" in joined or '"git", "pull"' in joined

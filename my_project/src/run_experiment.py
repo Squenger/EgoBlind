@@ -511,6 +511,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> None:
     """CLI entrypoint."""
+    hook_src = Path(__file__).resolve().parent.joinpath("vlm_runner.py").read_text(encoding="utf-8")
+    print(f"flashvid_hook={'_patched_visual' in hook_src}")
     args = build_parser().parse_args(argv)
     stats = run_experiment(
         csv_path=_resolve_path(args.csv),
