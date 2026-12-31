@@ -27,6 +27,8 @@ from my_project.src.vlm_runner import (
     PROMPT_MODES,
     QwenVLRunner,
     decode_frames_at_timestamps,
+    default_max_new_tokens,
+    parse_two_step_response,
 )
 
 SCORED_STRATEGIES = frozenset({"oxford_topk", "topk_spaced", "hybrid", "adaptive"})
@@ -42,6 +44,9 @@ def _empty_cuda_cache() -> None:
 class _DryRunRunner:
     """No-op VLM runner used under `--dry_run` to validate the full pipeline without loading Qwen."""
 
+    def __init__(self) -> None:
+        self.last_timing: dict[str, float | int | None] | None = None
+
     def generate(
         self,
         frames: Sequence[Any],
@@ -50,6 +55,13 @@ class _DryRunRunner:
         max_new_tokens: int = 64,
     ) -> tuple[str, float]:
         assert len(frames) > 0 and str(question).strip()
+        self.last_timing = {"latency_s": 0.0, "ttft_s": 0.0, "decode_s": 0.0, "n_gen_tokens": 12}
+        if prompt_mode == "anti_sycophancy_2step":
+            return (
+                f"Visual check: Synthetic {len(frames)} frames visible.\n"
+                f"Answer: [DRY_RUN:{prompt_mode}:{len(frames)}f]",
+                0.0,
+            )
         return f"[DRY_RUN:{prompt_mode}:{len(frames)}f]", 0.0
 
 
@@ -224,9 +236,10 @@ def run_experiment(
     vlm_model: str = DEFAULT_MODEL,
     prompt_mode: str = "blind_aware",
     max_pixels: int = DEFAULT_MAX_PIXELS,
-    max_new_tokens: int = 64,
+    max_new_tokens: int | None = None,
     limit: int | None = None,
     dry_run: bool = False,
+    resume: bool = True,
     runner: Any = None,
     text_encoder: Callable[[Sequence[str]], dict[str, np.ndarray]] | None = None,
     frame_decoder: Callable[[str | Path, Sequence[float], float], list[Any]] = decode_frames_at_timestamps,
@@ -237,12 +250,18 @@ def run_experiment(
     if prompt_mode not in PROMPT_MODES:
         raise ValueError(f"Unknown prompt_mode {prompt_mode!r}; expected one of {PROMPT_MODES}.")
 
+    resolved_max_tokens = (
+        default_max_new_tokens(prompt_mode)
+        if max_new_tokens is None
+        else int(max_new_tokens)
+    )
+
     df = pd.read_csv(csv_path)
     if limit is not None:
         df = df.iloc[: int(limit)].copy()
     ans_cols = [c for c in df.columns if c.startswith("answer")]
 
-    done_ids = _load_completed_ids(out_jsonl)
+    done_ids = _load_completed_ids(out_jsonl) if resume else set()
     pending_rows: list[pd.Series] = []
     skipped = 0
     for _, row in df.iterrows():
@@ -279,7 +298,8 @@ def run_experiment(
     latencies: list[float] = []
     t_wall0 = time.perf_counter()
 
-    with out_jsonl.open("a", encoding="utf-8") as fout:
+    open_mode = "a" if resume else "w"
+    with out_jsonl.open(open_mode, encoding="utf-8") as fout:
         for row in tqdm(pending_rows, desc=f"{strategy} (N={n_frames})", unit="q"):
             qid = str(row["question_id"]).strip()
             vid_id = str(row["video_name"]).strip()
@@ -320,12 +340,19 @@ def run_experiment(
                     raise RuntimeError(f"No causal frames selected for {qid} (t_q={t_q:.2f}s)")
 
                 frames = frame_decoder(video_path, sel.timestamps, t_q)
-                prediction, latency_s = active_runner.generate(
+                raw_output, latency_s = active_runner.generate(
                     frames=frames,
                     question=question,
                     prompt_mode=prompt_mode,
-                    max_new_tokens=max_new_tokens,
+                    max_new_tokens=resolved_max_tokens,
                 )
+
+                parsed_2step = (
+                    parse_two_step_response(raw_output)
+                    if prompt_mode == "anti_sycophancy_2step"
+                    else None
+                )
+                prediction = parsed_2step["prediction"] if parsed_2step is not None else raw_output
 
                 record = {
                     "question_id": qid,
@@ -346,6 +373,18 @@ def run_experiment(
                     "prompt_mode": prompt_mode,
                     "max_pixels": int(max_pixels),
                 }
+                if parsed_2step is not None:
+                    record.update({
+                        "raw_prediction": parsed_2step["raw_prediction"],
+                        "visual_check": parsed_2step["visual_check"],
+                        "format_ok": bool(parsed_2step["format_ok"]),
+                        "is_refusal": bool(parsed_2step["is_refusal"]),
+                    })
+                timing = getattr(active_runner, "last_timing", None)
+                if isinstance(timing, dict):
+                    for t_key in ("ttft_s", "decode_s", "n_gen_tokens"):
+                        if t_key in timing:
+                            record[t_key] = timing[t_key]
                 fout.write(json.dumps(record, ensure_ascii=False) + "\n")
                 fout.flush()
 
@@ -416,8 +455,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--vlm_model", type=str, default=DEFAULT_MODEL)
     parser.add_argument("--prompt_mode", type=str, choices=list(PROMPT_MODES), default="blind_aware")
     parser.add_argument("--max_pixels", type=int, default=DEFAULT_MAX_PIXELS)
-    parser.add_argument("--max_new_tokens", type=int, default=64)
+    parser.add_argument("--max_new_tokens", type=int, default=None, help="Auto: 64 for blind_aware, 96 for anti_sycophancy_2step.")
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--resume", action="store_true", default=True, help="Resume incrementally from existing out_jsonl (default: enabled).")
     parser.add_argument("--dry_run", action="store_true", help="Validate full pipeline without loading Qwen2.5-VL-7B.")
     return parser
 
@@ -445,6 +485,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         max_new_tokens=args.max_new_tokens,
         limit=args.limit,
         dry_run=args.dry_run,
+        resume=args.resume,
     )
     print(format_run_summary(stats))
     if stats["errors"] > 0:

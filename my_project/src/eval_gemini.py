@@ -263,7 +263,27 @@ def load_gt_map(gt_csv: Path) -> dict[str, dict[str, str]]:
 def _extract_answers(rec: dict[str, Any]) -> list[object]:
     if isinstance(rec.get("answers"), (list, tuple)):
         return list(rec["answers"])
-    return [rec.get(f"answer{i}") for i in range(4)]
+    cols = [rec.get(f"answer{i}") for i in range(4)]
+    if any(c is not None and str(c).strip() for c in cols):
+        return cols
+    if isinstance(rec.get("gt_answers"), (list, tuple)):
+        return list(rec["gt_answers"])
+    return cols
+
+
+def _extract_judge_pred(rec: dict[str, Any]) -> str:
+    """Return ONLY the final answer string, stripping any `Visual check:` prefix for judge neutrality."""
+    raw = rec.get("pred")
+    if raw is None or not str(raw).strip():
+        raw = rec.get("prediction", "")
+    text = str(raw).strip()
+    if rec.get("prompt_mode") == "anti_sycophancy_2step" or (
+        "visual check" in text.lower() and "answer:" in text.lower()
+    ):
+        from my_project.src.vlm_runner import parse_two_step_response
+
+        return parse_two_step_response(text)["prediction"]
+    return text
 
 
 def compute_accuracy_summary(records: Sequence[dict[str, Any]]) -> dict[str, dict[str, float | int]]:
@@ -356,7 +376,9 @@ def run_judge(
                 skipped_missing_gt += 1
                 continue
             raise ValueError(f"Record {key!r} missing 'question'; provide --gt_csv to join EgoBlind references.")
-        prompt = build_eval_prompt(rec["question"], _extract_answers(rec), str(rec.get("pred", "")))
+        pred_for_judge = _extract_judge_pred(rec)
+        rec["_judge_pred_text"] = pred_for_judge
+        prompt = build_eval_prompt(rec["question"], _extract_answers(rec), pred_for_judge)
         pending.append((key, rec, prompt))
 
     if dry_run:
@@ -393,13 +415,13 @@ def run_judge(
                 "answer1": answers[1] if len(answers) > 1 else "N/A",
                 "answer2": answers[2] if len(answers) > 2 else "N/A",
                 "answer3": answers[3] if len(answers) > 3 else "N/A",
-                "pred": str(rec.get("pred", "")).strip(),
+                "pred": str(rec.get("_judge_pred_text", _extract_judge_pred(rec))).strip(),
                 "judge_pred": verdict["pred"],
                 "judge_score": int(verdict["score"]),
                 "model": getattr(client_fn, "model", model),
                 "location": getattr(client_fn, "active_location", location),
             }
-            for extra in ("video_name", "strategy", "t_q"):
+            for extra in ("video_name", "video_id", "strategy", "t_q", "prompt_mode", "format_ok", "is_refusal"):
                 if extra in rec:
                     out_rec[extra] = rec[extra]
             fout.write(json.dumps(out_rec, ensure_ascii=False) + "\n")
