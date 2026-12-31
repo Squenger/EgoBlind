@@ -7,8 +7,14 @@ import numpy as np
 CAUSAL_EPS = 1e-6
 DEFAULT_TAU = 0.01  # SigLIP cosines are tight (median margin ~0.0216); tau=0.1 keeps H(w)~0.998.
 DEFAULT_MARGIN_THRESH = 0.0216
-STRATEGIES = ("q_frame", "uniform", "oxford_topk", "topk_spaced", "hybrid", "adaptive")
-_ALL_STRATEGIES = (*STRATEGIES, "recent")
+STRATEGIES = (
+    "q_frame", "uniform", "oxford_topk", "topk_spaced", "hybrid", "adaptive",
+    "recent", "adaptive_cses",
+)
+_ALL_STRATEGIES = STRATEGIES
+DEFAULT_RECENT_FPS = 1.0
+DEFAULT_CSES_P_THRESH = 2.0
+CSES_PEAK_STRATEGIES = ("hybrid", "topk_spaced")
 
 
 @dataclass
@@ -21,6 +27,8 @@ class SelectionResult:
     entropy: float | None = None
     margin: float | None = None
     used_fallback: bool = False
+    cses_peak_prominence: float | None = None
+    cses_branch: str | None = None
 
 
 def compute_confidence(scores: Sequence[float] | np.ndarray, tau: float = DEFAULT_TAU) -> tuple[np.ndarray, float, float]:
@@ -56,6 +64,37 @@ def select_recent(m: int, n: int = 8) -> np.ndarray:
     if m <= 0 or n <= 0:
         return np.empty(0, dtype=int)
     return np.arange(max(0, m - n), m, dtype=int)
+
+
+def compute_cses_peak_prominence(scores: Sequence[float] | np.ndarray) -> float:
+    """CSES Peak Prominence `P = (max(r) - median(r)) / (MAD(r) + 1e-6)`."""
+    r = np.asarray(scores, dtype=np.float64).ravel()
+    if r.size == 0:
+        return 0.0
+    med = float(np.median(r))
+    mad = float(np.median(np.abs(r - med)))
+    return float((float(np.max(r)) - med) / (mad + 1e-6))
+
+
+def select_recent_spaced(ts: np.ndarray, n: int = 4, fps: float = DEFAULT_RECENT_FPS) -> np.ndarray:
+    """Select up to `n` causal frames ending at the last timestamp, spaced at `fps`."""
+    if fps <= 0:
+        raise ValueError(f"recent fps must be > 0, got {fps}")
+    m = len(ts)
+    if m <= 0 or n <= 0:
+        return np.empty(0, dtype=int)
+    if m <= n:
+        return np.arange(m, dtype=int)
+    t_end = float(ts[-1])
+    targets = [t_end - (n - 1 - i) / float(fps) for i in range(n)]
+    picked: list[int] = []
+    used: set[int] = set()
+    for t in targets:
+        order = np.argsort(np.abs(ts - t), kind="stable")
+        idx = next(int(i) for i in order if int(i) not in used)
+        picked.append(idx)
+        used.add(idx)
+    return np.sort(np.asarray(picked, dtype=int))
 
 
 def select_uniform(ts: np.ndarray, n: int = 8) -> np.ndarray:
@@ -183,6 +222,9 @@ def select_frames(
     min_gap: float = 2.0,
     entropy_thresh: float = 0.90,
     margin_thresh: float | None = None,
+    recent_fps: float = DEFAULT_RECENT_FPS,
+    cses_p_thresh: float = DEFAULT_CSES_P_THRESH,
+    cses_peak_strategy: str = "hybrid",
 ) -> SelectionResult:
     """Select causal frames up to `t_q` under one of the unified EgoBlind sampling strategies.
 
@@ -194,9 +236,13 @@ def select_frames(
         - `hybrid`: `k1` spaced Top-K (`>= min_gap`s) + `k2` most recent frames, completed to `min(n_frames, M)`.
         - `adaptive`: falls back to fixed `recent` when `entropy >= entropy_thresh` (or `margin <= margin_thresh`),
           otherwise applies `hybrid`. Default `tau=0.01` is calibrated for SigLIP.
+        - `recent`: last `n_frames` causal frames ending at `t_q`, spaced at `recent_fps`.
+        - `adaptive_cses`: `hybrid`/`topk_spaced` when CSES `P >= cses_p_thresh`, else `recent` fallback.
     """
     if strategy not in _ALL_STRATEGIES:
         raise ValueError(f"Unknown strategy {strategy!r}; expected one of {STRATEGIES}.")
+    if cses_peak_strategy not in CSES_PEAK_STRATEGIES:
+        raise ValueError(f"cses_peak_strategy must be one of {CSES_PEAK_STRATEGIES}, got {cses_peak_strategy!r}.")
     if n_frames < 1:
         raise ValueError(f"n_frames must be >= 1, got {n_frames}")
 
@@ -213,7 +259,7 @@ def select_frames(
 
     ts_c = ts_arr[valid_orig]
     s_c = None if scores_arr is None else scores_arr[valid_orig]
-    if strategy in {"oxford_topk", "topk_spaced", "hybrid", "adaptive"} and s_c is None:
+    if strategy in {"oxford_topk", "topk_spaced", "hybrid", "adaptive", "adaptive_cses"} and s_c is None:
         raise ValueError(f"Strategy {strategy!r} requires non-None `scores`.")
 
     entropy: float | None = None
@@ -222,18 +268,35 @@ def select_frames(
         _, entropy, margin = compute_confidence(s_c, tau=tau)
 
     used_fallback = False
+    cses_p: float | None = None
+    cses_branch: str | None = None
     if strategy == "q_frame":
         rel_idx = np.array([m - 1], dtype=int)
     elif strategy == "uniform":
         rel_idx = select_uniform(ts_c, n=n_frames)
     elif strategy == "recent":
-        rel_idx = select_recent(m, n=n_frames)
+        rel_idx = select_recent_spaced(ts_c, n=n_frames, fps=recent_fps)
     elif strategy == "oxford_topk":
         rel_idx = select_oxford_topk(s_c, n=n_frames)
     elif strategy == "topk_spaced":
         rel_idx = select_topk_spaced(s_c, ts_c, n=n_frames, min_gap=min_gap)
     elif strategy == "hybrid":
         rel_idx = select_hybrid(s_c, ts_c, k1=k1, k2=k2, min_gap=min_gap, n_frames=n_frames)
+    elif strategy == "adaptive_cses":
+        cses_p = compute_cses_peak_prominence(s_c)
+        if cses_p >= float(cses_p_thresh):
+            cses_branch = "peak"
+            if cses_peak_strategy == "topk_spaced":
+                rel_idx = select_topk_spaced(s_c, ts_c, n=n_frames, min_gap=min_gap)
+            else:
+                rel_idx = select_hybrid(s_c, ts_c, k1=k1, k2=k2, min_gap=min_gap, n_frames=n_frames)
+            # Guarantee the t_Q anchor on the peak branch.
+            if m - 1 not in set(int(i) for i in rel_idx):
+                rel_idx = np.sort(np.unique(np.append(rel_idx[:-1] if len(rel_idx) else rel_idx, m - 1)))
+        else:
+            cses_branch = "recent_fallback"
+            used_fallback = True
+            rel_idx = select_recent_spaced(ts_c, n=n_frames, fps=recent_fps)
     else:  # adaptive
         is_flat = (entropy is not None and entropy >= entropy_thresh) or (
             margin_thresh is not None and margin is not None and margin <= margin_thresh
@@ -261,4 +324,6 @@ def select_frames(
         entropy=entropy,
         margin=margin,
         used_fallback=used_fallback,
+        cses_peak_prominence=cses_p,
+        cses_branch=cses_branch,
     )

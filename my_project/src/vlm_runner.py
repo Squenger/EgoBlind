@@ -12,6 +12,12 @@ CAUSAL_EPS = 1e-6
 DEFAULT_MODEL = "Qwen/Qwen2.5-VL-7B-Instruct"
 DEFAULT_MIN_PIXELS = 4 * 28 * 28
 DEFAULT_MAX_PIXELS = 360 * 420  # 151,200 px (~193 visual tokens/frame; fits N<=16 in L4 24GB BF16)
+PATCH_FACTOR = 28
+MULTI_RES_MODES = ("none", "qframe_high_tq")
+TOKEN_PRUNING_MODES = ("none", "flashvid")
+DEFAULT_TQ_MAX_PIXELS = 302400
+DEFAULT_HIST_MAX_PIXELS = 37800
+DEFAULT_FLASHVID_RETENTION = 0.20
 
 # Official EgoBlind Table 12 blind-aware prompt (verbatim from finetune/convert.py).
 BLIND_AWARE_PREFIX = (
@@ -212,6 +218,294 @@ def _decode_with_cv2(video_path: Path, ts: list[float], t_q: float) -> list[Imag
         cap.release()
 
 
+def smart_resize_hw(
+    height: int,
+    width: int,
+    factor: int = PATCH_FACTOR,
+    min_pixels: int = DEFAULT_MIN_PIXELS,
+    max_pixels: int = DEFAULT_MAX_PIXELS,
+) -> tuple[int, int]:
+    """Resize `(height, width)` to multiples of `factor` inside `[min_pixels, max_pixels]`."""
+    try:
+        from qwen_vl_utils.vision_process import smart_resize
+
+        return tuple(int(x) for x in smart_resize(height, width, factor=factor, min_pixels=min_pixels, max_pixels=max_pixels))
+    except Exception:
+        pass
+    h_bar = max(factor, int(round(height / factor) * factor))
+    w_bar = max(factor, int(round(width / factor) * factor))
+    if h_bar * w_bar > max_pixels:
+        beta = ((height * width) / float(max_pixels)) ** 0.5
+        h_bar = max(factor, int(height / beta / factor) * factor)
+        w_bar = max(factor, int(width / beta / factor) * factor)
+    elif h_bar * w_bar < min_pixels:
+        beta = (float(min_pixels) / float(height * width)) ** 0.5
+        h_bar = int(np.ceil(height * beta / factor) * factor)
+        w_bar = int(np.ceil(width * beta / factor) * factor)
+    return int(h_bar), int(w_bar)
+
+
+def resize_frame_to_pixel_budget(
+    image: Image.Image,
+    max_pixels: int,
+    min_pixels: int = DEFAULT_MIN_PIXELS,
+) -> Image.Image:
+    """Pre-resize one RGB frame to a Qwen-compatible pixel budget."""
+    img = image.convert("RGB")
+    w, h = img.size
+    new_h, new_w = smart_resize_hw(h, w, min_pixels=min_pixels, max_pixels=int(max_pixels))
+    if (new_w, new_h) == (w, h):
+        return img
+    return img.resize((new_w, new_h), Image.BICUBIC)
+
+
+def apply_qframe_multi_res(
+    frames: Sequence[Image.Image],
+    tq_max_pixels: int = DEFAULT_TQ_MAX_PIXELS,
+    hist_max_pixels: int = DEFAULT_HIST_MAX_PIXELS,
+) -> list[Image.Image]:
+    """Keep the last chronological frame high-res and earlier frames low-res."""
+    frame_list = [img.convert("RGB") for img in frames]
+    if len(frame_list) < 2:
+        return frame_list
+    out = [resize_frame_to_pixel_budget(img, hist_max_pixels) for img in frame_list[:-1]]
+    out.append(resize_frame_to_pixel_budget(frame_list[-1], tq_max_pixels))
+    return out
+
+
+def assert_flashvid_isolation(multi_res_mode: str, token_pruning: str) -> None:
+    """FlashVID needs a uniform per-frame token grid, so multi-resolution is forbidden."""
+    if token_pruning == "flashvid":
+        assert multi_res_mode == "none", "FlashVID requires multi_res_mode='none' and uniform per-frame resolution."
+
+
+def count_visual_tokens(processor: Any, input_ids: Any) -> int:
+    """Count `<|image_pad|>` and `<|video_pad|>` tokens in a tokenized Qwen2.5-VL prompt."""
+    tokenizer = getattr(processor, "tokenizer", processor)
+    pad_ids = {
+        int(tokenizer.convert_tokens_to_ids("<|image_pad|>")),
+        int(tokenizer.convert_tokens_to_ids("<|video_pad|>")),
+    }
+    ids = input_ids[0] if hasattr(input_ids, "ndim") and int(input_ids.ndim) == 2 else input_ids
+    if hasattr(ids, "tolist"):
+        ids = ids.tolist()
+    return int(sum(1 for tok in ids if int(tok) in pad_ids))
+
+
+def shrink_placeholder_runs(ids: Sequence[int], pad_ids: set[int], keep_counts: Sequence[int]) -> list[int]:
+    """Keep the first `keep_counts[i]` tokens of the i-th contiguous visual-pad run."""
+    out: list[int] = []
+    run_i = 0
+    i = 0
+    seq = [int(x) for x in ids]
+    while i < len(seq):
+        if seq[i] not in pad_ids:
+            out.append(seq[i])
+            i += 1
+            continue
+        j = i
+        while j < len(seq) and seq[j] in pad_ids:
+            j += 1
+        keep = int(keep_counts[run_i]) if run_i < len(keep_counts) else 0
+        out.extend(seq[i : i + max(0, keep)])
+        run_i += 1
+        i = j
+    return out
+
+
+def grid_thw_for_token_count(n_tokens: int) -> tuple[int, int, int]:
+    """Dummy `(t, h, w)` whose Qwen2.5-VL merge yields exactly `n_tokens` visual tokens."""
+    k = max(1, int(n_tokens))
+    return (1, 2, 2 * k)
+
+
+def dyseg_spatiotemporal_merge(
+    frame_tokens: Sequence[np.ndarray],
+    retention: float = DEFAULT_FLASHVID_RETENTION,
+) -> dict[str, Any]:
+    """Training-free spatiotemporal merge: keep salient tokens and denser t_Q coverage.
+
+    Args:
+        frame_tokens: per-frame arrays `(N_v, D)`.
+        retention: fraction of visual tokens to keep in `(0, 1]`.
+    """
+    if not (0.0 < float(retention) <= 1.0):
+        raise ValueError(f"retention must be in (0, 1], got {retention}")
+    arrays = [np.asarray(tok, dtype=np.float32) for tok in frame_tokens]
+    before = int(sum(a.shape[0] for a in arrays))
+    if before == 0:
+        return {"tokens": np.empty((0, 0), dtype=np.float32), "before": 0, "after": 0, "keep_counts": []}
+
+    n_frames = len(arrays)
+    target = max(1, int(round(before * float(retention))))
+    # Keep t_Q denser: allocate at least half the budget to the last frame when possible.
+    last_n = arrays[-1].shape[0]
+    last_keep = min(last_n, max(1, target // 2 if n_frames > 1 else target))
+    remain = max(0, target - last_keep)
+    hist_total = max(1, before - last_n)
+    keep_counts: list[int] = []
+    merged: list[np.ndarray] = []
+
+    for i, feats in enumerate(arrays):
+        n_tok = int(feats.shape[0])
+        if i == n_frames - 1:
+            k = min(n_tok, last_keep)
+        else:
+            k = min(n_tok, max(1, int(round(remain * n_tok / hist_total)))) if remain > 0 else 0
+        if k <= 0:
+            k = 1 if n_tok > 0 else 0
+        if k <= 0:
+            keep_counts.append(0)
+            continue
+        # Salience = L2 norm; temporally redundant tokens are merged into nearest kept centroid.
+        salience = np.linalg.norm(feats, axis=1)
+        keep_idx = np.argsort(-salience, kind="stable")[:k]
+        kept = feats[keep_idx]
+        if k < n_tok:
+            rest_idx = [j for j in range(n_tok) if j not in set(int(x) for x in keep_idx)]
+            if rest_idx:
+                rest = feats[rest_idx]
+                # Assign leftover tokens to nearest kept centroid and average.
+                sim = rest @ kept.T
+                assign = np.argmax(sim, axis=1)
+                for c in range(k):
+                    members = rest[assign == c]
+                    if len(members):
+                        kept[c] = (kept[c] + members.mean(axis=0)) / 2.0
+        keep_counts.append(int(k))
+        merged.append(kept)
+
+    tokens = np.concatenate(merged, axis=0) if merged else np.empty((0, arrays[0].shape[1]), dtype=np.float32)
+    after = int(tokens.shape[0])
+    return {"tokens": tokens, "before": before, "after": after, "keep_counts": keep_counts}
+
+
+def resolve_flashvid_backend() -> str:
+    """Return `official` if `flashvid.flashvid` is importable, else the builtin fallback name."""
+    try:
+        from flashvid import flashvid as _flashvid  # noqa: F401
+
+        return "official"
+    except Exception:
+        return "builtin_spatiotemporal_fallback"
+
+
+def wrap_official_flashvid(model: Any, retention: float) -> Any:
+    """Apply the official FlashVID wrapper (`retention_ratio`) to a Qwen2.5-VL model."""
+    from flashvid import flashvid
+
+    return flashvid(model, retention_ratio=float(retention), alpha=0.7, temporal_threshold=0.8)
+
+
+def _as_id_list(input_ids: Any) -> list[int]:
+    ids = input_ids[0] if hasattr(input_ids, "ndim") and int(input_ids.ndim) == 2 else input_ids
+    return [int(x) for x in (ids.tolist() if hasattr(ids, "tolist") else ids)]
+
+
+def _replace_batch_ids(tensor: Any, values: list[int]) -> Any:
+    import torch
+
+    return torch.tensor([values], dtype=tensor.dtype, device=tensor.device)
+
+
+def _select_by_pad_runs(values: Sequence[int], old_ids: Sequence[int], pad_ids: set[int], run_keeps: Sequence[int]) -> list[int]:
+    """Keep non-pad positions and the first `run_keeps[i]` tokens of each visual-pad run."""
+    out: list[int] = []
+    run_i = 0
+    i = 0
+    while i < len(old_ids):
+        if int(old_ids[i]) not in pad_ids:
+            out.append(int(values[i]))
+            i += 1
+            continue
+        j = i
+        while j < len(old_ids) and int(old_ids[j]) in pad_ids:
+            j += 1
+        keep = int(run_keeps[run_i]) if run_i < len(run_keeps) else 0
+        out.extend(int(v) for v in values[i : i + max(0, keep)])
+        run_i += 1
+        i = j
+    return out
+
+
+def compress_builtin_flashvid(
+    model: Any,
+    processor: Any,
+    inputs: dict[str, Any],
+    retention: float,
+) -> tuple[dict[str, Any], dict[str, Any], Any]:
+    """Encode uniform frames, merge visual tokens, and rewrite placeholders to the kept count.
+
+    Returns `(new_inputs, merge_stats, restore_fn)`.
+    """
+    import torch
+
+    tokenizer = getattr(processor, "tokenizer", processor)
+    pad_ids = {
+        int(tokenizer.convert_tokens_to_ids("<|image_pad|>")),
+        int(tokenizer.convert_tokens_to_ids("<|video_pad|>")),
+    }
+    use_video = inputs.get("pixel_values_videos") is not None
+    pixel_key = "pixel_values_videos" if use_video else "pixel_values"
+    grid_key = "video_grid_thw" if use_video else "image_grid_thw"
+    pixel_values = inputs[pixel_key]
+    grid = inputs[grid_key]
+    visual = model.visual if hasattr(model, "visual") else model.model.visual
+    merge = int(getattr(visual, "spatial_merge_size", 2))
+    with torch.inference_mode():
+        vision_out = visual(pixel_values.type(visual.dtype), grid_thw=grid)
+    feats = vision_out.pooler_output if hasattr(vision_out, "pooler_output") else vision_out
+    if isinstance(feats, (tuple, list)):
+        feats = feats[0]
+    counts = [int(x) for x in (grid.prod(-1) // (merge ** 2)).tolist()]
+    splits = list(torch.split(feats, counts, dim=0))
+    n_v = {int(t.shape[0]) for t in splits}
+    assert len(n_v) == 1, f"FlashVID requires uniform tokens per frame, got {sorted(n_v)}"
+    frame_tokens = [t.detach().float().cpu().numpy() for t in splits]
+    merged = dyseg_spatiotemporal_merge(frame_tokens, retention=retention)
+    keep_counts = [int(k) for k in merged["keep_counts"]]
+    # One pad-run per image; a packed video is one run, so collapse keep_counts.
+    run_keeps = keep_counts if not use_video else [int(merged["after"])]
+    old_ids = _as_id_list(inputs["input_ids"])
+    new_ids = shrink_placeholder_runs(old_ids, pad_ids, run_keeps)
+    new_inputs = dict(inputs)
+    new_inputs["input_ids"] = _replace_batch_ids(inputs["input_ids"], new_ids)
+    if "attention_mask" in inputs and inputs["attention_mask"] is not None:
+        mask = _as_id_list(inputs["attention_mask"])
+        new_inputs["attention_mask"] = _replace_batch_ids(
+            inputs["attention_mask"], _select_by_pad_runs(mask, old_ids, pad_ids, run_keeps)
+        )
+    if "mm_token_type_ids" in inputs and inputs["mm_token_type_ids"] is not None:
+        types = _as_id_list(inputs["mm_token_type_ids"])
+        new_inputs["mm_token_type_ids"] = _replace_batch_ids(
+            inputs["mm_token_type_ids"], _select_by_pad_runs(types, old_ids, pad_ids, run_keeps)
+        )
+    new_grid = torch.tensor([grid_thw_for_token_count(k) for k in (run_keeps if use_video else keep_counts)], device=grid.device, dtype=grid.dtype)
+    new_inputs[grid_key] = new_grid
+
+    merged_tensor = torch.tensor(merged["tokens"], device=feats.device, dtype=feats.dtype)
+    split_sizes = run_keeps if use_video else keep_counts
+    cached = list(torch.split(merged_tensor, split_sizes, dim=0))
+    target = model.model if hasattr(model, "model") and hasattr(model.model, "get_image_features") else model
+    attr = "get_video_features" if use_video else "get_image_features"
+    orig = getattr(target, attr)
+
+    def _patched(*_a: Any, **_k: Any) -> Any:
+        out = orig(*_a, **_k)
+        if hasattr(out, "pooler_output"):
+            out.pooler_output = tuple(cached)
+            return out
+        return tuple(cached)
+
+    setattr(target, attr, _patched)
+
+    def _restore() -> None:
+        setattr(target, attr, orig)
+
+    stats = {"before": int(merged["before"]), "after": int(merged["after"]), "keep_counts": keep_counts}
+    return new_inputs, stats, _restore
+
+
 def decode_frames_at_timestamps(
     video_path: str | Path,
     timestamps: Sequence[float],
@@ -289,6 +583,7 @@ class QwenVLRunner:
                     setattr(gen_cfg, attr, None)
 
         self.last_timing: dict[str, float | int | None] | None = None
+        self._flashvid_wrapped = False
 
     def generate(
         self,
@@ -296,13 +591,41 @@ class QwenVLRunner:
         question: str,
         prompt_mode: str = "blind_aware",
         max_new_tokens: int | None = None,
+        multi_res_mode: str = "none",
+        tq_max_pixels: int = DEFAULT_TQ_MAX_PIXELS,
+        hist_max_pixels: int = DEFAULT_HIST_MAX_PIXELS,
+        token_pruning: str = "none",
+        flashvid_retention: float = DEFAULT_FLASHVID_RETENTION,
     ) -> tuple[str, float]:
         """Run deterministic greedy inference on ordered RGB frames and return `(answer, latency_s)`."""
         import torch
 
+        if multi_res_mode not in MULTI_RES_MODES:
+            raise ValueError(f"Unknown multi_res_mode {multi_res_mode!r}; expected one of {MULTI_RES_MODES}.")
+        if token_pruning not in TOKEN_PRUNING_MODES:
+            raise ValueError(f"Unknown token_pruning {token_pruning!r}; expected one of {TOKEN_PRUNING_MODES}.")
+        assert_flashvid_isolation(multi_res_mode, token_pruning)
+
         frame_list = [img.convert("RGB") for img in frames]
         if not frame_list:
             raise ValueError("frames must be non-empty.")
+        if multi_res_mode == "qframe_high_tq" and len(frame_list) >= 2:
+            frame_list = apply_qframe_multi_res(frame_list, tq_max_pixels=tq_max_pixels, hist_max_pixels=hist_max_pixels)
+        flashvid_backend = None
+        visual_tokens_before = None
+        restore_flashvid = None
+        use_video = False
+        if token_pruning == "flashvid":
+            flashvid_backend = resolve_flashvid_backend()
+            if flashvid_backend == "official":
+                try:
+                    if not self._flashvid_wrapped:
+                        self.model = wrap_official_flashvid(self.model, flashvid_retention)
+                        self._flashvid_wrapped = True
+                    use_video = True  # Official FlashVID compresses video tokens only.
+                except Exception:
+                    flashvid_backend = "builtin_spatiotemporal_fallback"
+                    use_video = False
 
         resolved_tokens = (
             default_max_new_tokens(prompt_mode)
@@ -316,8 +639,12 @@ class QwenVLRunner:
         t_pre0 = time.perf_counter()
 
         prompt_text = build_prompt(question, prompt_mode=prompt_mode)
-        content: list[dict] = [{"type": "image"} for _ in frame_list]
-        content.append({"type": "text", "text": prompt_text})
+        # Per-image entries preserve distinct native resolutions under Q-Frame multi-res.
+        if use_video:
+            content = [{"type": "video", "video": frame_list}, {"type": "text", "text": prompt_text}]
+        else:
+            content = [{"type": "image", "image": img} for img in frame_list]
+            content.append({"type": "text", "text": prompt_text})
         messages = [{"role": "user", "content": content}]
 
         chat_prompt = self.processor.apply_chat_template(
@@ -325,16 +652,46 @@ class QwenVLRunner:
             tokenize=False,
             add_generation_prompt=True,
         )
-        inputs = self.processor(
-            text=[chat_prompt],
-            images=frame_list,
-            padding=True,
-            return_tensors="pt",
-        )
+        img_proc = getattr(self.processor, "image_processor", None)
+        old_max = getattr(img_proc, "max_pixels", None) if img_proc is not None else None
+        if multi_res_mode == "qframe_high_tq" and img_proc is not None and hasattr(img_proc, "max_pixels"):
+            img_proc.max_pixels = max(int(tq_max_pixels), int(self.max_pixels))
+        try:
+            proc_kwargs: dict[str, Any] = {"text": [chat_prompt], "padding": True, "return_tensors": "pt"}
+            if use_video:
+                proc_kwargs["videos"] = [frame_list]
+            else:
+                proc_kwargs["images"] = frame_list
+            try:
+                inputs = self.processor(**proc_kwargs)
+            except Exception:
+                if not use_video:
+                    raise
+                # Official video packing failed; fall back to per-image builtin merge.
+                flashvid_backend = "builtin_spatiotemporal_fallback"
+                use_video = False
+                content = [{"type": "image", "image": img} for img in frame_list]
+                content.append({"type": "text", "text": prompt_text})
+                messages = [{"role": "user", "content": content}]
+                chat_prompt = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+                inputs = self.processor(text=[chat_prompt], images=frame_list, padding=True, return_tensors="pt")
+        finally:
+            if img_proc is not None and old_max is not None and hasattr(img_proc, "max_pixels"):
+                img_proc.max_pixels = old_max
         inputs = {
             k: (v.to(target_device) if hasattr(v, "to") else v)
             for k, v in inputs.items()
         }
+        n_visual_tokens = count_visual_tokens(self.processor, inputs["input_ids"])
+        visual_tokens_before = int(n_visual_tokens)
+        visual_tokens_after = int(n_visual_tokens)
+        if token_pruning == "flashvid" and flashvid_backend != "official":
+            inputs, merge_stats, restore_flashvid = compress_builtin_flashvid(
+                self.model, self.processor, inputs, flashvid_retention
+            )
+            visual_tokens_before = int(merge_stats["before"])
+            visual_tokens_after = int(merge_stats["after"])
+            n_visual_tokens = visual_tokens_after
         if use_cuda:
             torch.cuda.synchronize(target_device)
         preprocess_s = time.perf_counter() - t_pre0
@@ -358,11 +715,20 @@ class QwenVLRunner:
                 gen_kwargs.pop("streamer", None)
                 timer = None
                 out_ids = self.model.generate(**inputs, **gen_kwargs)
+            finally:
+                if restore_flashvid is not None:
+                    restore_flashvid()
 
         if use_cuda:
             torch.cuda.synchronize(target_device)
         t_end = time.perf_counter()
         latency_s = t_end - t0
+        if flashvid_backend == "official":
+            cfg = getattr(self.model, "flashvid_config", None)
+            after = getattr(cfg, "visual_token_length", None) if cfg is not None else None
+            if after is not None:
+                visual_tokens_after = int(after)
+                n_visual_tokens = visual_tokens_after
 
         prompt_len = int(inputs["input_ids"].shape[1])
         gen_tokens = out_ids[:, prompt_len:]
@@ -379,6 +745,12 @@ class QwenVLRunner:
             "ttft_s": round(ttft_s, 4) if ttft_s is not None else None,
             "decode_s": round(decode_s, 4) if decode_s is not None else None,
             "n_gen_tokens": n_gen_tokens,
+            "n_visual_tokens": int(n_visual_tokens),
+            "flashvid_backend": flashvid_backend,
+            "visual_tokens_before": int(visual_tokens_before),
+            "visual_tokens_after": int(visual_tokens_after),
+            "multi_res_mode": multi_res_mode,
+            "token_pruning": token_pruning,
         }
 
         answer = self.processor.batch_decode(

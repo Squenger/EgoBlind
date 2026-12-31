@@ -67,6 +67,117 @@ Living log updated after every Part 2 phase with key metrics, what worked, what 
 
 ---
 
+## Phase V2.2 — Real-Time Latency Audit Without Precomputed SigLIP Cache
+
+- **Idea**: Measure whether EgoBlind can run as a smart-glasses pipeline with **online SigLIP at 2 fps** and **no precomputed `.pt` cache**. Compare **streaming** query latency (frames already available at `t_Q`) vs **cold** on-demand latency (video decode + online SigLIP + VLM) on **50** duration-stratified questions. Frozen Table 12 prompt, greedy decoding, `min_pixels=3136`, `max_pixels=151200`. Videos copied to local tmp before timing; CUDA stages used `torch.cuda.synchronize()`.
+- **Scope**: latency / feasibility audit only. No Gemini accuracy re-judge on these 50 samples.
+
+### Key numbers (50 stratified questions)
+
+| Method | Streaming mean | Streaming p95 | Cold mean | Cold p95 | Mean TTFT | Mean decode | Mean tokens |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Single Frame at tQ (Q-Frame, N=1) | 2.153 s | 3.961 s | 2.344 s | 4.150 s | 0.175 s | 1.958 s | 33.8 |
+| Hybrid 6+2 (N=8) | 1.657 s | 2.340 s | 6.906 s | 16.718 s | 0.870 s | 0.647 s | 11.7 |
+| Top-K Spaced (N=16) | 2.507 s | 3.277 s | 7.755 s | 17.781 s | 1.755 s | 0.498 s | 9.2 |
+
+**Online SigLIP at 2 fps**
+- Per-frame encode: mean **16.0 ms**, p95 **18.4 ms** (budget 500 ms).
+- Query-time SigLIP overhead proxy: **16.3 ms**.
+- Sustains 2 fps: **True**. Negligible at `t_Q` (<50 ms): **True**.
+
+**Remaining budget vs real-time targets (streaming mean)**
+- Q-Frame: vs 1.5 s = **-0.653 s**; vs 2.0 s = **-0.153 s**.
+- Hybrid 6+2 (N=8): vs 1.5 s = **-0.157 s**; vs 2.0 s = **+0.343 s**.
+- Top-K Spaced (N=16): vs 1.5 s = **-1.007 s**; vs 2.0 s = **-0.507 s**.
+
+**Other diagnostics**
+- Q-Frame slower than Hybrid on streaming mean: **True** (2.153 s vs 1.657 s).
+- Q-Frame decode vs generated-token correlation: **0.99999**.
+- Drive vs local tmp causal decode on 5 videos: **3.643 s** vs **3.531 s**.
+- Peak CUDA memory: **16.579 GB** (fits L4 24 GB).
+- Automated Critic bottleneck label: **cold_video_decode**.
+- Automated feasibility verdict: **NO-GO** because Hybrid streaming **p95 = 2.340 s > 2.0 s**, even though Hybrid streaming **mean = 1.657 s < 2.0 s**.
+
+### What happened
+The run succeeded end-to-end: 50 questions, no SigLIP cache, streaming and cold timings, online 2 fps encoding, TTFT/decode split, Drive vs tmp I/O probe, and the four report figures. Q-Frame streaming mean (**2.153 s**) reproduces the Part 1 cached-SigLIP latency (**2.152 s**), so removing the cache did not change the single-frame VLM cost.
+
+Two operating modes must not be mixed:
+1. **Streaming / smart glasses**: SigLIP runs continuously in the background; at `t_Q` the query pays sampling + VLM only.
+2. **Cold / on-demand**: the system first decodes the causal video and encodes SigLIP, then runs the VLM. Multi-frame cold means jump to **6.9–7.8 s**.
+
+### What worked
+- **Online SigLIP is solved.** 16 ms/frame is ~30× under the 500 ms 2 fps slot, and query-time overhead is ~16 ms. The precomputed cache is not required for real-time scoring.
+- **Hybrid 6+2 (N=8) is the only streaming candidate near the 2.0 s mean target** (1.657 s, +0.343 s remaining). It is also faster than Q-Frame, matching Part 1.
+- **The Q-Frame vs Hybrid latency paradox is explained again**: Q-Frame generates **33.8** tokens and spends **1.958 s** in decode; Hybrid generates **11.7** tokens and spends **0.647 s** in decode. Correlation decode/tokens on Q-Frame is essentially 1.0. Extra frames shorten answers; they do not automatically slow the query.
+- **Drive FUSE is not the main tax** on this probe (+0.11 s vs tmp).
+- **VRAM is comfortable** (16.6 GB peak).
+
+### What did not work
+- **No method hits the 1.5 s streaming mean target.** Closest is Hybrid, short by **157 ms**.
+- **Q-Frame and Top-K Spaced (N=16) miss the 2.0 s mean target** (2.153 s and 2.507 s).
+- **Tails are not real-time.** Hybrid streaming p95 is **2.340 s**, which is why the automated rule returns NO-GO even though the Hybrid mean is under 2.0 s. Q-Frame p95 is **3.961 s**.
+- **Cold multi-frame decode is unusable for glasses.** Hybrid cold mean **6.906 s** / p95 **16.718 s**; Top-K cold mean **7.755 s** / p95 **17.781 s**. A wearable cannot reopen and decode the video at question time.
+- **Top-K Spaced (N=16) streaming is prefill-bound** (TTFT **1.755 s**), so extra frames buy Safety accuracy from Part 1 at a real-time cost.
+- The Critic label `cold_video_decode` describes the **cold** path. For the intended streaming glasses path, the remaining bottleneck is the **VLM**: decode/verbosity for Q-Frame, TTFT/prefill for N=8/N=16.
+
+### Relevance of the method
+The audit is **scientifically relevant and correctly designed**. It asked the right deployment question: can we drop the SigLIP cache and still answer at `t_Q` under causal constraints? The answer on SigLIP is yes. The answer on full smart-glasses real-time is no, with a precise remaining gap.
+
+Keep the measurement protocol (streaming vs cold, online 2 fps, TTFT vs decode, tmp copy, CUDA sync). Do **not** spend V2.3/V2.4 budget on SigLIP acceleration. Spend it on:
+- **V2.3**: visual-token / TTFT reduction (Q-Frame multi-resolution, FlashVID), especially Hybrid N=8 prefill (**0.870 s**) and Top-K N=16 prefill (**1.755 s**).
+- **Q-Frame latency**: still dominated by long answers (**~1.96 s decode**), so token pruning helps N=1 less than verbosity control.
+- **V2.4 routing**: Hybrid remains the latency-friendly multi-frame branch; Q-Frame remains the accuracy anchor from Part 1, but it is not the fast branch.
+
+### Full Critic report (as produced on Colab)
+
+```
+# Report - Part V2.2 Real-Time Latency Audit Critic Analysis and Feasibility Verdict
+
+## Setup
+- No precomputed SigLIP `.pt` cache was read.
+- Official Table 12 blind-aware prompt, greedy decoding, `min_pixels=3136`, `max_pixels=151200`.
+- Videos were copied to local tmp before timing; CUDA stages used `torch.cuda.synchronize()`.
+- Samples: **50** stratified questions.
+
+## Streaming vs cold latency (mean seconds)
+
+| Method | Streaming mean | Streaming p95 | Cold mean | Cold p95 | Mean TTFT | Mean decode | Mean tokens |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Single Frame at tQ (Q-Frame, N=1) | 2.153 | 3.961 | 2.344 | 4.150 | 0.175 | 1.958 | 33.8 |
+| Hybrid 6+2 (N=8) | 1.657 | 2.340 | 6.906 | 16.718 | 0.870 | 0.647 | 11.7 |
+| Top-K Spaced (N=16) | 2.507 | 3.277 | 7.755 | 17.781 | 1.755 | 0.498 | 9.2 |
+
+## Online SigLIP at 2 fps
+- Per-frame encode: mean **16.0 ms**, p95 **18.4 ms** (budget 500 ms).
+- Query-time SigLIP overhead proxy (mean frame encode): **16.3 ms**.
+- Sustains 2 fps: **True**.
+- Negligible at tQ (<50 ms): **True**.
+
+## TTFT vs decode (why Q-Frame can be slower than Hybrid)
+- Q-Frame mean tokens: **33.8**; Hybrid mean tokens: **11.7**.
+- Q-Frame slower than Hybrid on streaming mean: **True**.
+- Decode vs token correlation (Q-Frame): **0.9999947426932425**.
+
+## Remaining budget for V2.3 / V2.4
+- Single Frame at tQ (Q-Frame, N=1): remaining vs 1.5 s = **-0.653 s**; vs 2.0 s = **-0.153 s**.
+- Hybrid 6+2 (N=8): remaining vs 1.5 s = **-0.157 s**; vs 2.0 s = **+0.343 s**.
+- Top-K Spaced (N=16): remaining vs 1.5 s = **-1.007 s**; vs 2.0 s = **-0.507 s**.
+
+## Drive vs local tmp I/O
+- Mean causal decode: Drive **3.643 s** vs tmp **3.531 s** on 5 videos.
+
+## Critic verdict
+- True bottleneck: **cold_video_decode**.
+- Peak CUDA memory: **16.579 GB**.
+- Smart-glasses real-time feasibility: **NO-GO**.
+
+V2.3 (Q-Frame multi-resolution, FlashVID) and V2.4 (ReQuest) should spend their remaining budget on the VLM bottleneck identified above, not on SigLIP if online 2 fps encoding is already negligible.
+```
+
+- **Conclusion & Verdict**: **NO-GO for smart-glasses real-time** (1.5 s unmet; Hybrid p95 2.340 s > 2.0 s; cold multi-frame unusable). **GO / KEEP the protocol and the SigLIP finding**: online 2 fps encoding is negligible, so subsequent phases should attack VLM TTFT/decode, not SigLIP. Hybrid 6+2 (N=8) remains the only streaming branch close to 2.0 s mean.
+
+---
+
 ## Upcoming Phases (Template)
 
 *(Append each new phase here immediately after receiving commented results: Idea, Key Numbers, What Worked, What Did Not Work, Conclusion & GO/NO-GO Verdict.)*

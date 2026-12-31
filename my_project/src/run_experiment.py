@@ -31,7 +31,7 @@ from my_project.src.vlm_runner import (
     parse_two_step_response,
 )
 
-SCORED_STRATEGIES = frozenset({"oxford_topk", "topk_spaced", "hybrid", "adaptive"})
+SCORED_STRATEGIES = frozenset({"oxford_topk", "topk_spaced", "hybrid", "adaptive", "adaptive_cses"})
 DEFAULT_SIGLIP_MODEL = "google/siglip-base-patch16-224"
 
 
@@ -53,9 +53,15 @@ class _DryRunRunner:
         question: str,
         prompt_mode: str = "blind_aware",
         max_new_tokens: int = 64,
+        **_unused: Any,
     ) -> tuple[str, float]:
         assert len(frames) > 0 and str(question).strip()
-        self.last_timing = {"latency_s": 0.0, "ttft_s": 0.0, "decode_s": 0.0, "n_gen_tokens": 12}
+        self.last_timing = {
+            "latency_s": 0.0, "ttft_s": 0.0, "decode_s": 0.0, "n_gen_tokens": 12,
+            "n_visual_tokens": 16 * len(frames), "visual_tokens_before": 16 * len(frames),
+            "visual_tokens_after": 16 * len(frames),
+            "flashvid_backend": "builtin_spatiotemporal_fallback" if _unused.get("token_pruning") == "flashvid" else None,
+        }
         if prompt_mode == "anti_sycophancy_2step":
             return (
                 f"Visual check: Synthetic {len(frames)} frames visible.\n"
@@ -243,12 +249,22 @@ def run_experiment(
     runner: Any = None,
     text_encoder: Callable[[Sequence[str]], dict[str, np.ndarray]] | None = None,
     frame_decoder: Callable[[str | Path, Sequence[float], float], list[Any]] = decode_frames_at_timestamps,
+    recent_fps: float = samplers.DEFAULT_RECENT_FPS,
+    cses_p_thresh: float = samplers.DEFAULT_CSES_P_THRESH,
+    cses_peak_strategy: str = "hybrid",
+    multi_res_mode: str = "none",
+    tq_max_pixels: int = 302400,
+    hist_max_pixels: int = 37800,
+    token_pruning: str = "none",
+    flashvid_retention: float = 0.20,
 ) -> dict[str, Any]:
     """Run causal sampling + VLM inference with immediate JSONL flushing and auto-resume."""
     if strategy not in samplers.STRATEGIES:
         raise ValueError(f"Unknown strategy {strategy!r}; expected one of {samplers.STRATEGIES}.")
     if prompt_mode not in PROMPT_MODES:
         raise ValueError(f"Unknown prompt_mode {prompt_mode!r}; expected one of {PROMPT_MODES}.")
+    if token_pruning == "flashvid":
+        assert multi_res_mode == "none", "FlashVID requires multi_res_mode='none'."
 
     resolved_max_tokens = (
         default_max_new_tokens(prompt_mode)
@@ -335,6 +351,9 @@ def run_experiment(
                     min_gap=min_gap,
                     entropy_thresh=entropy_thresh,
                     margin_thresh=margin_thresh,
+                    recent_fps=recent_fps,
+                    cses_p_thresh=cses_p_thresh,
+                    cses_peak_strategy=cses_peak_strategy,
                 )
                 if not sel.timestamps:
                     raise RuntimeError(f"No causal frames selected for {qid} (t_q={t_q:.2f}s)")
@@ -345,6 +364,11 @@ def run_experiment(
                     question=question,
                     prompt_mode=prompt_mode,
                     max_new_tokens=resolved_max_tokens,
+                    multi_res_mode=multi_res_mode,
+                    tq_max_pixels=tq_max_pixels,
+                    hist_max_pixels=hist_max_pixels,
+                    token_pruning=token_pruning,
+                    flashvid_retention=flashvid_retention,
                 )
 
                 parsed_2step = (
@@ -372,7 +396,12 @@ def run_experiment(
                     "latency_s": round(float(latency_s), 4),
                     "prompt_mode": prompt_mode,
                     "max_pixels": int(max_pixels),
+                    "multi_res_mode": multi_res_mode,
+                    "token_pruning": token_pruning,
                 }
+                if sel.cses_peak_prominence is not None:
+                    record["cses_peak_prominence"] = float(sel.cses_peak_prominence)
+                    record["cses_branch"] = sel.cses_branch
                 if parsed_2step is not None:
                     record.update({
                         "raw_prediction": parsed_2step["raw_prediction"],
@@ -382,7 +411,10 @@ def run_experiment(
                     })
                 timing = getattr(active_runner, "last_timing", None)
                 if isinstance(timing, dict):
-                    for t_key in ("ttft_s", "decode_s", "n_gen_tokens"):
+                    for t_key in (
+                        "ttft_s", "decode_s", "n_gen_tokens", "n_visual_tokens",
+                        "flashvid_backend", "visual_tokens_before", "visual_tokens_after",
+                    ):
                         if t_key in timing:
                             record[t_key] = timing[t_key]
                 fout.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -459,6 +491,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--resume", action="store_true", default=True, help="Resume incrementally from existing out_jsonl (default: enabled).")
     parser.add_argument("--dry_run", action="store_true", help="Validate full pipeline without loading Qwen2.5-VL-7B.")
+    parser.add_argument("--recent_fps", type=float, default=samplers.DEFAULT_RECENT_FPS)
+    parser.add_argument("--cses_p_thresh", type=float, default=samplers.DEFAULT_CSES_P_THRESH)
+    parser.add_argument("--cses_peak_strategy", type=str, choices=list(samplers.CSES_PEAK_STRATEGIES), default="hybrid")
+    parser.add_argument("--multi_res_mode", type=str, choices=["none", "qframe_high_tq"], default="none")
+    parser.add_argument("--tq_max_pixels", type=int, default=302400)
+    parser.add_argument("--hist_max_pixels", type=int, default=37800)
+    parser.add_argument("--token_pruning", type=str, choices=["none", "flashvid"], default="none")
+    parser.add_argument("--flashvid_retention", type=float, default=0.20)
     return parser
 
 
@@ -486,6 +526,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         limit=args.limit,
         dry_run=args.dry_run,
         resume=args.resume,
+        recent_fps=args.recent_fps,
+        cses_p_thresh=args.cses_p_thresh,
+        cses_peak_strategy=args.cses_peak_strategy,
+        multi_res_mode=args.multi_res_mode,
+        tq_max_pixels=args.tq_max_pixels,
+        hist_max_pixels=args.hist_max_pixels,
+        token_pruning=args.token_pruning,
+        flashvid_retention=args.flashvid_retention,
     )
     print(format_run_summary(stats))
     if stats["errors"] > 0:
