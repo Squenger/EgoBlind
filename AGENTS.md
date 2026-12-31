@@ -38,3 +38,10 @@ These rules strictly apply to **all** present and future parts of the EgoBlind p
 - Work only on personal fork `Squenger/EgoBlind`, branch `adaptive-sampling`. Never open a Pull Request to `doc-doc/EgoBlind`.
 - Never commit or download heavy files locally (`.mp4`, `.pt`, `.npy`, `cache/`, `results/`, `videos/`). Ensure `.gitignore` allows `.png` files under `images/`.
 - On Colab, always serialize `.jsonl` outputs live to Google Drive with `--resume`.
+
+## 5. Persistent Experiment Result Logs
+
+- Maintain two persistent Markdown result logs in English:
+  - Part 1 summary: `my_project/Part 1 - Experiment Results Summary.md`
+  - Part 2 living log: `my_project/Part 2/Summary - Part 2 Experiments and Results.md`
+- **Mandatory update rule**: Whenever the user shares commented experimental results for any phase or step, ALWAYS update the corresponding Markdown log with key numbers, what worked, what did not work, scientific takeaways, and an explicit keep/drop (`GO` / `NO-GO`) decision so no result or conclusion is lost across sessions.
