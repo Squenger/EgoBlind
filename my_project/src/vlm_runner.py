@@ -309,6 +309,12 @@ class QwenVLRunner:
             if max_new_tokens is None
             else int(max_new_tokens)
         )
+        target_device = next(self.model.parameters()).device
+        use_cuda = target_device.type == "cuda"
+        if use_cuda:
+            torch.cuda.synchronize(target_device)
+        t_pre0 = time.perf_counter()
+
         prompt_text = build_prompt(question, prompt_mode=prompt_mode)
         content: list[dict] = [{"type": "image"} for _ in frame_list]
         content.append({"type": "text", "text": prompt_text})
@@ -325,13 +331,14 @@ class QwenVLRunner:
             padding=True,
             return_tensors="pt",
         )
-        target_device = next(self.model.parameters()).device
         inputs = {
             k: (v.to(target_device) if hasattr(v, "to") else v)
             for k, v in inputs.items()
         }
+        if use_cuda:
+            torch.cuda.synchronize(target_device)
+        preprocess_s = time.perf_counter() - t_pre0
 
-        use_cuda = target_device.type == "cuda"
         timer = _make_first_token_timer(target_device, use_cuda)
         if use_cuda:
             torch.cuda.synchronize(target_device)
@@ -368,6 +375,7 @@ class QwenVLRunner:
             decode_s = None
         self.last_timing = {
             "latency_s": float(latency_s),
+            "preprocess_s": round(float(preprocess_s), 4),
             "ttft_s": round(ttft_s, 4) if ttft_s is not None else None,
             "decode_s": round(decode_s, 4) if decode_s is not None else None,
             "n_gen_tokens": n_gen_tokens,
