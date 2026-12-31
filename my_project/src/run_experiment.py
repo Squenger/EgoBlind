@@ -315,6 +315,9 @@ def run_experiment(
     latencies: list[float] = []
     t_wall0 = time.perf_counter()
 
+    err_path = out_jsonl.with_name(out_jsonl.name + ".errors.txt")
+    if err_path.exists():
+        err_path.unlink()
     open_mode = "a" if resume else "w"
     with out_jsonl.open(open_mode, encoding="utf-8") as fout:
         for row in tqdm(pending_rows, desc=f"{strategy} (N={n_frames})", unit="q"):
@@ -430,7 +433,6 @@ def run_experiment(
                 errors += 1
                 print(f"[ERROR] {qid} (vid={vid_id}, t_q={t_q:.2f}s): {exc}", file=sys.stderr)
                 traceback.print_exc()
-                err_path = out_jsonl.with_name(out_jsonl.name + ".errors.txt")
                 with err_path.open("a", encoding="utf-8") as err_f:
                     err_f.write(f"[ERROR] {qid} (vid={vid_id}, t_q={t_q:.2f}s): {exc}\n")
                     traceback.print_exc(file=err_f)

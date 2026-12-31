@@ -107,6 +107,9 @@ def test_flashvid_mutex_and_token_merge_reduction() -> None:
     src = Path(vlm_runner.__file__).read_text(encoding="utf-8")
     assert "_patched_visual" in src
     assert "visual.forward = _patched_visual" in src
+    assert "mm_encoder_outputs" in src
+    assert "pixel_values: Any = None, image_grid_thw: Any = None" in src
+    assert 'new_inputs.pop(pixel_key, None)' in src
 
 
 def test_visual_output_helper_preserves_pooling_and_tensor_returns() -> None:
@@ -223,3 +226,4 @@ def test_scripts_notebook_and_no_pydantic() -> None:
     assert "_patched_visual" in joined
     assert '"git", "log"' in joined
     assert "git pull" in joined or '"git", "pull"' in joined
+    assert "shutil.copy2(err_path" not in joined

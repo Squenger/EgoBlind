@@ -521,24 +521,31 @@ def compress_builtin_flashvid(
     cached = MergedVisionFeatures(torch.split(merged_tensor, split_sizes, dim=0))
     cached_visual = _as_visual_output(vision_out, merged_tensor)
     attr = "get_video_features" if use_video else "get_image_features"
-    # generate() still holds original pixel_values, but grid_thw is already rewritten.
-    # Patch both feature extractors and visual.forward so no path re-encodes with the dummy grid.
+    modality = "video" if use_video else "image"
+    # Transformers 5.x generate() inspects get_*_features signatures, pre-encodes, then
+    # rejects pixel_values together with mm_encoder_outputs. Drop pixels and inject cache.
+    new_inputs.pop(pixel_key, None)
+    new_inputs["mm_encoder_outputs"] = {modality: cached}
     targets = [model]
     inner = getattr(model, "model", None)
     if inner is not None and inner is not model:
         targets.append(inner)
     originals: list[tuple[Any, str, Any]] = []
 
-    def _patched_features(*_a: Any, **_k: Any) -> Any:
+    def _patched_image_features(pixel_values: Any = None, image_grid_thw: Any = None, **_k: Any) -> Any:
+        return cached
+
+    def _patched_video_features(pixel_values_videos: Any = None, video_grid_thw: Any = None, **_k: Any) -> Any:
         return cached
 
     def _patched_visual(*_a: Any, **_k: Any) -> Any:
         return cached_visual
 
+    patched_features = _patched_video_features if use_video else _patched_image_features
     for target in targets:
         if hasattr(target, attr):
             originals.append((target, attr, getattr(target, attr)))
-            setattr(target, attr, _patched_features)
+            setattr(target, attr, patched_features)
     originals.append((visual, "forward", visual.forward))
     visual.forward = _patched_visual
 
